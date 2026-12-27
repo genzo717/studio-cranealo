@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350">
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(76,35,113,0.08)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="1350" fill="#F6F3FA"/>
+  <rect width="1080" height="1350" fill="url(#grid)"/>
+
+  <!-- Top Technical Header -->
+  <circle cx="88" cy="90" r="6" fill="#00D294"/>
+  <text x="110" y="96" font-family="monospace" font-size="22" letter-spacing="5" fill="#4C2371" font-weight="600">CRANEALO ESTUDIO</text>
+  <rect x="750" y="64" width="250" height="48" rx="24" fill="#4C2371"/>
+  <text x="875" y="96" text-anchor="middle" font-family="monospace" font-size="20" letter-spacing="4" fill="#FFFFFF">CARRUSEL 01/05</text>
+
+  <!-- Main Editorial Headline (v2 — punchier copy + high contrast badge) -->
+  <text x="84" y="340" font-family="system-ui, sans-serif" font-size="112" font-weight="800" letter-spacing="-4" fill="#080E12">3 errores que</text>
+  <text x="84" y="460" font-family="system-ui, sans-serif" font-size="112" font-weight="800" letter-spacing="-4" fill="#080E12">frenan tu</text>
+  <text x="84" y="590" font-family="Georgia, serif" font-style="italic" font-size="132" fill="#7E4CA5">rentabilidad</text>
+  <text x="84" y="710" font-family="system-ui, sans-serif" font-size="112" font-weight="800" letter-spacing="-4" fill="#080E12">en Meta Ads.</text>
+
+  <!-- Floating Tag v2 (Acid Yellow High Voltage) -->
+  <g transform="translate(620, 760) rotate(-5)">
+    <rect x="0" y="0" width="360" height="118" rx="10" fill="#FACC15" stroke="#080E12" stroke-width="3"/>
+    <text x="180" y="50" text-anchor="middle" font-family="monospace" font-size="20" letter-spacing="3" fill="#080E12" font-weight="700">ACTUALIZADO 2026</text>
+    <text x="180" y="92" text-anchor="middle" font-family="system-ui, sans-serif" font-size="32" font-weight="800" fill="#080E12">+320% ROI REAL</text>
+  </g>
+
+  <!-- Metric Card Upgraded -->
+  <rect x="84" y="840" width="520" height="270" rx="28" fill="#080E12"/>
+  <text x="128" y="905" font-family="monospace" font-size="20" letter-spacing="4" fill="#C07EFF">ROAS DESPUÉS DE CRANEALO</text>
+  <text x="128" y="1015" font-family="system-ui, sans-serif" font-size="96" font-weight="800" fill="#00D294">4.8x</text>
+  <text x="128" y="1070" font-family="system-ui, sans-serif" font-size="28" fill="#FFFFFF">Con hooks visuales en los primeros 2s</text>
+
+  <!-- Footer -->
+  <line x1="84" y1="1210" x2="996" y2="1210" stroke="#4C2371" stroke-opacity="0.2" stroke-width="2"/>
+  <text x="84" y="1270" font-family="Georgia, serif" font-style="italic" font-size="38" fill="#4E4756">post n.º 128</text>
+  <text x="996" y="1270" text-anchor="end" font-family="monospace" font-size="22" letter-spacing="5" fill="#4C2371">PERFORMANCE · V2</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 628" width="1200" height="628">
+  <defs>
+    <pattern id="g2" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="628" fill="#4C2371"/>
+  <rect width="1200" height="628" fill="url(#g2)"/>
+
+  <rect x="64" y="56" width="330" height="40" rx="20" fill="rgba(255,255,255,0.12)"/>
+  <text x="229" y="82" text-anchor="middle" font-family="monospace" font-size="16" letter-spacing="4" fill="#FFFFFF">CASO DE ÉXITO · B2B</text>
+
+  <text x="64" y="215" font-family="system-ui, sans-serif" font-size="76" font-weight="800" letter-spacing="-2" fill="#FFFFFF">Ecosistema de</text>
+  <text x="64" y="305" font-family="Georgia, serif" font-style="italic" font-size="92" fill="#C07EFF">Crecimiento Real.</text>
+
+  <text x="64" y="390" font-family="system-ui, sans-serif" font-size="28" fill="rgba(255,255,255,0.82)">De 12 días de ida y vuelta por correo a aprobaciones en 1 clic.</text>
+
+  <rect x="64" y="455" width="280" height="108" rx="20" fill="#080E12"/>
+  <text x="94" y="500" font-family="monospace" font-size="15" letter-spacing="3" fill="#00D294">IMPACTO EN VENTAS</text>
+  <text x="94" y="544" font-family="system-ui, sans-serif" font-size="44" font-weight="800" fill="#FFFFFF">+320% ROI</text>
+
+  <rect x="370" y="455" width="280" height="108" rx="20" fill="#FACC15"/>
+  <text x="400" y="500" font-family="monospace" font-size="15" letter-spacing="3" fill="#080E12">TIEMPO DE APROBACIÓN</text>
+  <text x="400" y="544" font-family="system-ui, sans-serif" font-size="44" font-weight="800" fill="#080E12">-68% HORAS</text>
+
+  <text x="1136" y="564" text-anchor="end" font-family="system-ui, sans-serif" font-size="38" font-weight="800" letter-spacing="-1" fill="rgba(255,255,255,0.4)">cranealo</text>
+</svg>

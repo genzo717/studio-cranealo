@@ -1,0 +1,33 @@
+import { put } from "@vercel/blob";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+
+/**
+ * Hybrid Media Storage for Cranealo Studio:
+ * - On Vercel (when BLOB_READ_WRITE_TOKEN is set): uploads directly to Vercel Blob
+ *   and returns a permanent public HTTPS URL (ideal for Metricool & Meta Graph API!).
+ * - On localhost (no BLOB_READ_WRITE_TOKEN): saves to public/<folder>/ and returns
+ *   /api/<folder>/<fileName>.
+ */
+export async function saveMediaFile(params: {
+  buffer: Buffer;
+  fileName: string;
+  folder: "uploads" | "storyboards";
+  contentType?: string;
+}): Promise<string> {
+  const safeName = path.basename(params.fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`${params.folder}/${safeName}`, params.buffer, {
+      access: "public",
+      contentType: params.contentType || "application/octet-stream",
+      addRandomSuffix: false,
+    });
+    return blob.url;
+  }
+
+  const outDir = path.join(process.cwd(), "public", params.folder);
+  await mkdir(outDir, { recursive: true });
+  await writeFile(path.join(outDir, safeName), params.buffer);
+  return `/api/${params.folder}/${safeName}`;
+}

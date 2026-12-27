@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <pattern id="sqgrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(76,35,113,0.08)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="1080" fill="#F6F3FA"/>
+  <rect width="1080" height="1080" fill="url(#sqgrid)"/>
+
+  <circle cx="88" cy="88" r="7" fill="#4C2371"/>
+  <text x="112" y="95" font-family="monospace" font-size="22" letter-spacing="5" fill="#4C2371" font-weight="700">CRANEALO · POST 1:1</text>
+
+  <text x="84" y="300" font-family="system-ui, sans-serif" font-size="104" font-weight="800" letter-spacing="-4" fill="#080E12">Ideas que</text>
+  <text x="84" y="425" font-family="Georgia, serif" font-style="italic" font-size="122" fill="#7E4CA5">conectan</text>
+  <text x="84" y="545" font-family="system-ui, sans-serif" font-size="104" font-weight="800" letter-spacing="-4" fill="#080E12">en tu feed.</text>
+
+  <rect x="84" y="650" width="912" height="250" rx="32" fill="#080E12"/>
+  <text x="136" y="725" font-family="monospace" font-size="22" letter-spacing="4" fill="#00D294">FORMATO SOCIAL CUADRADO 1:1</text>
+  <text x="136" y="815" font-family="system-ui, sans-serif" font-size="56" font-weight="800" fill="#FFFFFF">1080 × 1080 px</text>
+  <text x="136" y="862" font-family="system-ui, sans-serif" font-size="26" fill="#C07EFF">Optimizado para Instagram, Facebook y LinkedIn</text>
+
+  <text x="84" y="1005" font-family="Georgia, serif" font-style="italic" font-size="34" fill="#4E4756">cranealo studio</text>
+  <text x="996" y="1005" text-anchor="end" font-family="monospace" font-size="20" letter-spacing="4" fill="#4C2371">SOCIAL MEDIA · 1:1</text>
+</svg>

@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #FFFFFF;
+  --color-paper-2: #F6F3FA;
+  --color-paper-warm: #FBF9F4;
+  --color-ink: #080E12;
+  --color-ink-deep: #0B0514;
+  --color-ink-soft: #4E4756;
+
+  --color-brand: #4C2371;
+  --color-brand-mid: #7E4CA5;
+  --color-brand-neon: #C07EFF;
+  --color-brand-vivid: #9810FA;
+
+  --color-emerald: #00D294;
+  --color-emerald-dark: #00BB7F;
+  --color-acid-yellow: #FACC15;
+  --color-acid-lime: #A3E635;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-paper-2);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.font-tech {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+/* Papel Blanco con Grano Púrpura Sutil */
+.paper-grain {
+  background-color: #FFFFFF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30 0 0 0 0 0.14 0 0 0 0 0.44 0 0 0 0.025 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Papel Lila Archivo con Grano Púrpura */
+.paper-lilac {
+  background-color: #F6F3FA;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30 0 0 0 0 0.14 0 0 0 0 0.44 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Superficie Púrpura Real con Ruido Blanco y Retícula Arquitectónica */
+.brand-surface {
+  background-color: #4C2371;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.03 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 48px 48px, 48px 48px, 180px 180px;
+}
+
+/* Superficie Tinta Obsidiana con Retícula Sutil */
+.ink-surface {
+  background-color: #080E12;
+  background-image:
+    linear-gradient(to right, rgba(192, 126, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(192, 126, 255, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(76, 35, 113, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(76, 35, 113, 0.42);
+}

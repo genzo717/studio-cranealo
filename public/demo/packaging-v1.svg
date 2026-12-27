@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+  <rect width="1200" height="900" fill="#FBF9F4"/>
+  <rect x="48" y="48" width="1104" height="804" rx="24" fill="#FFFFFF" stroke="#4C2371" stroke-opacity="0.18" stroke-width="2"/>
+
+  <text x="96" y="116" font-family="monospace" font-size="18" letter-spacing="5" fill="#4C2371">• PACKAGING &amp; BRANDING — CAFÉ ORIGEN PANAMÁ</text>
+  <text x="1104" y="116" text-anchor="end" font-family="monospace" font-size="18" letter-spacing="4" fill="#4E4756">ARTE FINAL · 300 DPI</text>
+
+  <!-- Stylized Coffee Bag -->
+  <rect x="160" y="190" width="380" height="560" rx="28" fill="#080E12"/>
+  <rect x="200" y="240" width="300" height="240" rx="16" fill="#4C2371"/>
+  <text x="350" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="42" font-weight="800" fill="#FFFFFF">ORIGEN</text>
+  <text x="350" y="385" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="44" fill="#FACC15">Boquete</text>
+  <text x="350" y="440" text-anchor="middle" font-family="monospace" font-size="16" letter-spacing="4" fill="#C07EFF">COSECHA 2026</text>
+  <text x="350" y="640" text-anchor="middle" font-family="monospace" font-size="18" letter-spacing="4" fill="#00D294">250G · GRANO ENTERO</text>
+
+  <!-- Specs Panel -->
+  <text x="620" y="250" font-family="system-ui, sans-serif" font-size="48" font-weight="800" fill="#080E12">Edición Limitada</text>
+  <text x="620" y="310" font-family="Georgia, serif" font-style="italic" font-size="48" fill="#7E4CA5">Reserva de Altura</text>
+  <text x="620" y="390" font-family="system-ui, sans-serif" font-size="22" fill="#4E4756">• Acabado mate con barniz UV selectivo en etiqueta.</text>
+  <text x="620" y="435" font-family="system-ui, sans-serif" font-size="22" fill="#4E4756">• Troquel superior con válvula desgasificadora.</text>
+  <text x="620" y="480" font-family="system-ui, sans-serif" font-size="22" fill="#4E4756">• Pantone 2685 C + Amarillo Ácido foil.</text>
+
+  <rect x="620" y="550" width="420" height="120" rx="16" fill="#F6F3FA" stroke="#4C2371" stroke-opacity="0.2" stroke-width="2"/>
+  <text x="650" y="595" font-family="monospace" font-size="16" letter-spacing="3" fill="#4C2371">VERIFICACIÓN DE IMPRENTA</text>
+  <text x="650" y="638" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#080E12">Sangrado 3mm · CMYK listo</text>
+</svg>

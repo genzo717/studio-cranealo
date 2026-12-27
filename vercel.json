@@ -1,0 +1,15 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run vercel-build",
+  "functions": {
+    "src/app/api/assets/[id]/storyboard/route.ts": { "maxDuration": 60 },
+    "src/app/api/assets/[id]/storyboard/pdf/route.ts": { "maxDuration": 60 },
+    "src/app/api/assets/[id]/import-canva/route.ts": { "maxDuration": 60 },
+    "src/app/api/assets/[id]/publish-meta/route.ts": { "maxDuration": 60 },
+    "src/app/api/projects/[id]/analyze-drive/route.ts": { "maxDuration": 60 },
+    "src/app/api/wizard/video/route.ts": { "maxDuration": 60 },
+    "src/app/api/wizard/video/draft/route.ts": { "maxDuration": 60 },
+    "src/app/api/wizard/graphic/route.ts": { "maxDuration": 60 },
+    "src/app/api/wizard/metricool/route.ts": { "maxDuration": 60 }
+  }
+}
