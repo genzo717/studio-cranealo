@@ -22,6 +22,9 @@ export async function GET(
       versions: {
         orderBy: { versionNumber: "desc" },
       },
+      storyboardFrames: {
+        orderBy: { orderIndex: "asc" },
+      },
       // STRICT PRIVACY LAYER: Never expose INTERNAL (Team-Only) notes to the client!
       comments: {
         where: { visibility: "CLIENT" },

@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import { DemoReelCanvas } from "@/components/DemoReelCanvas";
 import { ScheduleDateTimePicker } from "@/components/review/ScheduleDateTimePicker";
+import {
+  AnimaticFrame,
+  StoryboardAnimaticPlayer,
+  isPlaceholderMediaUrl,
+} from "@/components/review/StoryboardAnimaticPlayer";
 
 interface SocialPreviewViewProps {
   asset: {
@@ -33,6 +38,7 @@ interface SocialPreviewViewProps {
     ctaText: string;
     project: { name: string; clientName: string };
     versions: Array<{ versionNumber: number; fileUrl: string }>;
+    storyboardFrames?: AnimaticFrame[];
   };
   onRefresh: () => Promise<void>;
 }
@@ -82,6 +88,9 @@ export function SocialPreviewView({
   const latestFile = rawFile.startsWith("/uploads/")
     ? rawFile.replace("/uploads/", "/api/uploads/")
     : rawFile;
+  const sketchFrames = (asset.storyboardFrames || []).filter((f) => Boolean(f.imageUrl));
+  const useStoryboardAnimatic =
+    sketchFrames.length > 0 && isPlaceholderMediaUrl(latestFile);
   const isDemoVideo = latestFile.startsWith("demo://");
   const isVideo = asset.type === "VIDEO";
   const handle = "@somoscranealo";
@@ -182,6 +191,16 @@ export function SocialPreviewView({
   };
 
   const renderVisual = (time = 12.2, interactive = true) => {
+    if (useStoryboardAnimatic) {
+      return (
+        <StoryboardAnimaticPlayer
+          frames={sketchFrames}
+          autoPlay={interactive}
+          interactive={interactive}
+          compact={!interactive}
+        />
+      );
+    }
     if (isVideo && isDemoVideo) {
       return (
         <DemoReelCanvas

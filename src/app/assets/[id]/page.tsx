@@ -754,6 +754,7 @@ export default function AssetStudioPage({
               <FrameAccuratePlayer
                 assetType={asset.type}
                 fileUrl={currentVersion?.fileUrl || "/demo/carousel-v2.svg"}
+                storyboardFrames={asset.storyboardFrames}
                 mediaUrls={(() => {
                   try {
                     const parsed = JSON.parse(currentVersion?.mediaUrlsJson || "[]");

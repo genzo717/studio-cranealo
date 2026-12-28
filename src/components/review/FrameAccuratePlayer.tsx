@@ -15,6 +15,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { DemoReelCanvas } from "@/components/DemoReelCanvas";
+import {
+  AnimaticFrame,
+  StoryboardAnimaticPlayer,
+  getAnimaticTotalDuration,
+  isPlaceholderMediaUrl,
+} from "@/components/review/StoryboardAnimaticPlayer";
 import { formatTimecode } from "@/lib/constants";
 
 export interface MarkupShape {
@@ -48,6 +54,7 @@ interface FrameAccuratePlayerProps {
   assetType: string;
   fileUrl: string;
   mediaUrls?: string[];
+  storyboardFrames?: AnimaticFrame[];
   durationSec: number;
   fps?: number;
   comments: ReviewComment[];
@@ -67,6 +74,7 @@ export function FrameAccuratePlayer({
   assetType,
   fileUrl,
   mediaUrls = [],
+  storyboardFrames = [],
   durationSec = 15,
   fps = 24,
   comments,
@@ -90,15 +98,31 @@ export function FrameAccuratePlayer({
     setSlideIdx(0);
   }, [fileUrl]);
 
+  const sketchFrames = storyboardFrames.filter((f) => Boolean(f.imageUrl));
+  const useStoryboardAnimatic =
+    sketchFrames.length > 0 && isPlaceholderMediaUrl(activeUrl);
   const isVideo = assetType === "VIDEO";
+  const isPlayable = isVideo || useStoryboardAnimatic;
   const isDemoVideo = activeUrl.startsWith("demo://");
   const isPdf = assetType === "PDF" || activeUrl.endsWith(".pdf");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(durationSec || 15);
+  const [playing, setPlaying] = useState(useStoryboardAnimatic);
+  const [duration, setDuration] = useState(
+    useStoryboardAnimatic
+      ? getAnimaticTotalDuration(sketchFrames)
+      : durationSec || 15
+  );
+
+  useEffect(() => {
+    if (useStoryboardAnimatic) {
+      setDuration(getAnimaticTotalDuration(sketchFrames));
+    } else {
+      setDuration(durationSec || 15);
+    }
+  }, [useStoryboardAnimatic, sketchFrames.length, durationSec]);
   const [tool, setTool] = useState<"pin" | "freehand" | "rect">("pin");
   const [color, setColor] = useState(COLORS[0]);
   const [drawing, setDrawing] = useState(false);
@@ -107,15 +131,15 @@ export function FrameAccuratePlayer({
 
   // Sync external currentTime -> real video element
   useEffect(() => {
-    if (!isVideo || isDemoVideo || !videoRef.current) return;
+    if (!isVideo || isDemoVideo || useStoryboardAnimatic || !videoRef.current) return;
     if (Math.abs(videoRef.current.currentTime - currentTime) > 0.12) {
       videoRef.current.currentTime = currentTime;
     }
-  }, [currentTime, isVideo, isDemoVideo]);
+  }, [currentTime, isVideo, isDemoVideo, useStoryboardAnimatic]);
 
-  // Demo video playback loop
+  // Demo video & Storyboard Animatic playback loop
   useEffect(() => {
-    if (!isVideo || !isDemoVideo || !playing) return;
+    if (!(useStoryboardAnimatic || (isVideo && isDemoVideo)) || !playing) return;
     let rafId = 0;
     let last = performance.now();
 
@@ -128,11 +152,11 @@ export function FrameAccuratePlayer({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, isVideo, isDemoVideo, currentTime, duration, onTimeChange]);
+  }, [playing, isVideo, isDemoVideo, useStoryboardAnimatic, currentTime, duration, onTimeChange]);
 
   const togglePlay = () => {
-    if (!isVideo) return;
-    if (!isDemoVideo && videoRef.current) {
+    if (!isPlayable) return;
+    if (!isDemoVideo && !useStoryboardAnimatic && videoRef.current) {
       if (playing) {
         videoRef.current.pause();
       } else {
@@ -347,10 +371,15 @@ export function FrameAccuratePlayer({
             isPdf ? "" : "cursor-crosshair"
           }`}
           style={{
-            aspectRatio: isVideo ? "9 / 16" : undefined,
+            aspectRatio: isPlayable ? "9 / 16" : undefined,
           }}
         >
-          {isVideo ? (
+          {useStoryboardAnimatic ? (
+            <StoryboardAnimaticPlayer
+              frames={sketchFrames}
+              currentTime={currentTime}
+            />
+          ) : isVideo ? (
             isDemoVideo ? (
               <DemoReelCanvas
                 variant={activeUrl.includes("v1") ? "v1" : "v2"}
@@ -500,8 +529,8 @@ export function FrameAccuratePlayer({
         </div>
       )}
 
-      {/* Frame-Accurate Transport Bar (Video Only) */}
-      {isVideo && (
+      {/* Frame-Accurate Transport Bar (Video & Storyboard Animatic) */}
+      {isPlayable && (
         <div className="px-4 py-3 bg-[#0B0514] border-t border-white/10 space-y-2.5">
           {/* Interactive Timeline with Comment Dots */}
           <div className="relative h-6 flex items-center">

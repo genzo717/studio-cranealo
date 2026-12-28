@@ -25,6 +25,12 @@ import {
 import { CranealoLogo } from "@/components/CranealoLogo";
 import { DemoReelCanvas } from "@/components/DemoReelCanvas";
 import { MarkupShape, ReviewComment } from "@/components/review/FrameAccuratePlayer";
+import {
+  AnimaticFrame,
+  StoryboardAnimaticPlayer,
+  getAnimaticTotalDuration,
+  isPlaceholderMediaUrl,
+} from "@/components/review/StoryboardAnimaticPlayer";
 import { formatTimecode } from "@/lib/constants";
 
 interface MagicAsset {
@@ -54,6 +60,7 @@ interface MagicAsset {
     notes: string;
     createdAt: string;
   }>;
+  storyboardFrames?: AnimaticFrame[];
   comments: ReviewComment[];
 }
 
@@ -185,12 +192,23 @@ export default function PwaSocialClientPortal({
     return [normalizeUrl(activeVersion.fileUrl)];
   })();
   const currentMediaUrl = activeSlides[slideIdx] || activeSlides[0];
+  const sketchFrames = (asset?.storyboardFrames || []).filter((f) => Boolean(f.imageUrl));
+  const useStoryboardAnimatic =
+    sketchFrames.length > 0 && isPlaceholderMediaUrl(currentMediaUrl);
   const isVideo = asset?.type === "VIDEO";
+  const isPlayable = isVideo || useStoryboardAnimatic;
   const isDemoVideo = Boolean(currentMediaUrl.startsWith("demo://"));
 
-  // Demo video playback loop
   useEffect(() => {
-    if (!isVideo || !isDemoVideo || !playing) return;
+    if (useStoryboardAnimatic) {
+      setDuration(getAnimaticTotalDuration(sketchFrames));
+      setPlaying(true);
+    }
+  }, [useStoryboardAnimatic, sketchFrames.length]);
+
+  // Demo video & Storyboard Animatic playback loop
+  useEffect(() => {
+    if (!(useStoryboardAnimatic || (isVideo && isDemoVideo)) || !playing) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -201,7 +219,7 @@ export default function PwaSocialClientPortal({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, isVideo, isDemoVideo, duration]);
+  }, [playing, isVideo, isDemoVideo, useStoryboardAnimatic, duration]);
 
   const handleValidateEmail = (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,8 +234,8 @@ export default function PwaSocialClientPortal({
   };
 
   const togglePlay = () => {
-    if (!isVideo) return;
-    if (!isDemoVideo && videoRef.current) {
+    if (!isPlayable) return;
+    if (!isDemoVideo && !useStoryboardAnimatic && videoRef.current) {
       if (playing) videoRef.current.pause();
       else videoRef.current.play();
     }
@@ -236,7 +254,7 @@ export default function PwaSocialClientPortal({
 
   const handleStagePointerDown = (e: React.PointerEvent) => {
     if (tool === "none") {
-      if (isVideo) togglePlay();
+      if (isPlayable) togglePlay();
       return;
     }
     if (playing) {
@@ -465,6 +483,14 @@ export default function PwaSocialClientPortal({
   ];
 
   const renderMediaContent = () => {
+    if (useStoryboardAnimatic) {
+      return (
+        <StoryboardAnimaticPlayer
+          frames={sketchFrames}
+          currentTime={currentTime}
+        />
+      );
+    }
     if (isVideo && isDemoVideo) {
       return (
         <DemoReelCanvas
