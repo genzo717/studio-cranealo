@@ -18,8 +18,7 @@ import {
   listClientDriveHistory,
 } from "@/lib/google-drive";
 import { runAutomationsForTrigger } from "@/lib/automations";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
+import { saveMediaFile } from "@/lib/storage";
 
 export const maxDuration = 60;
 
@@ -161,9 +160,14 @@ export async function POST(request: Request) {
       const safeClient = project.name.replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 24);
       const safeMonth = monthLabel.replace(/[^a-zA-Z0-9]+/g, "_");
       const csvFileName = `Parrilla_${safeClient}_${safeMonth}_${Date.now()}.csv`;
-      const exportDir = path.join(process.cwd(), "public", "exports");
-      await mkdir(exportDir, { recursive: true });
-      await writeFile(path.join(exportDir, csvFileName), csvContent, "utf-8");
+
+      // Save CSV backup via Vercel Blob (prod) or local public/exports (dev) — never crashes on read-only FS
+      const storedExportUrl = await saveMediaFile({
+        buffer: Buffer.from(csvContent, "utf-8"),
+        fileName: csvFileName,
+        folder: "exports",
+        contentType: "text/csv; charset=utf-8",
+      });
 
       // Create REAL native Google Sheet in client's Drive folder if connected!
       const realGoogleSheet = await createGoogleSheetInFolder({
@@ -173,7 +177,7 @@ export async function POST(request: Request) {
       });
 
       const googleSheetUrl =
-        realGoogleSheet?.webViewLink || `/exports/${csvFileName}`;
+        realGoogleSheet?.webViewLink || storedExportUrl || "";
       const syncStatus = realGoogleSheet
         ? "SYNCED_GOOGLE_SHEETS"
         : "SYNCED_DRIVE_READY";

@@ -9,8 +9,9 @@ import {
 import { generateStoryboardWithAI } from "@/lib/ai";
 import { createGoogleDocInFolder } from "@/lib/google-drive";
 import { runAutomationsForTrigger } from "@/lib/automations";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
+import { saveMediaFile } from "@/lib/storage";
+
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
@@ -53,11 +54,14 @@ export async function POST(request: Request) {
       parsedVideos
     );
 
-    // 1. Always save local backup export
+    // 1. Save backup export via Vercel Blob (prod) or local public/exports (dev) — never crashes on read-only FS
     const fileName = `Guion_${safeClient}_${safeCampaign}_${Date.now()}.html`;
-    const exportDir = path.join(process.cwd(), "public", "exports");
-    await mkdir(exportDir, { recursive: true });
-    await writeFile(path.join(exportDir, fileName), docHtml, "utf-8");
+    const storedExportUrl = await saveMediaFile({
+      buffer: Buffer.from(docHtml, "utf-8"),
+      fileName,
+      folder: "exports",
+      contentType: "text/html; charset=utf-8",
+    });
 
     // 2. If Google Drive OAuth is connected, create REAL native Google Doc in client's folder!
     const realGoogleDoc = await createGoogleDocInFolder({
@@ -66,7 +70,7 @@ export async function POST(request: Request) {
       htmlContent: docHtml,
     });
 
-    const googleDocUrl = realGoogleDoc?.webViewLink || `/exports/${fileName}`;
+    const googleDocUrl = realGoogleDoc?.webViewLink || storedExportUrl || "";
     const syncStatus = realGoogleDoc ? "SYNCED_GOOGLE_DOCS" : "SYNCED_DRIVE_READY";
 
     const scriptDoc = await prisma.videoScriptDoc.create({

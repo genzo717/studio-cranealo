@@ -12,7 +12,7 @@ import path from "path";
 export async function saveMediaFile(params: {
   buffer: Buffer;
   fileName: string;
-  folder: "uploads" | "storyboards";
+  folder: "uploads" | "storyboards" | "exports";
   contentType?: string;
 }): Promise<string> {
   const safeName = path.basename(params.fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -26,8 +26,15 @@ export async function saveMediaFile(params: {
     return blob.url;
   }
 
-  const outDir = path.join(process.cwd(), "public", params.folder);
-  await mkdir(outDir, { recursive: true });
-  await writeFile(path.join(outDir, safeName), params.buffer);
-  return `/api/${params.folder}/${safeName}`;
+  try {
+    const outDir = path.join(process.cwd(), "public", params.folder);
+    await mkdir(outDir, { recursive: true });
+    await writeFile(path.join(outDir, safeName), params.buffer);
+    return params.folder === "exports"
+      ? `/exports/${safeName}`
+      : `/api/${params.folder}/${safeName}`;
+  } catch (err) {
+    console.warn(`Local filesystem write skipped (${params.folder}/${safeName}):`, err);
+    return "";
+  }
 }

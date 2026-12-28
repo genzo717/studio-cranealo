@@ -429,7 +429,9 @@ export function CreationWizardModal({
         setAiError({ code: data.code, message: data.error || "Error generando parrilla con IA" });
         return;
       }
-      setGRows(data.rows || []);
+      const nextRows = data.rows || [];
+      setGRows(nextRows);
+      setGCreateBoardCount(nextRows.length);
       setGObjective(data.objective || "");
       setStep(3);
     } finally {
@@ -440,6 +442,7 @@ export function CreationWizardModal({
   const handleSaveGraphicGrid = async () => {
     if (!activeProject) return;
     setBusy(true);
+    setAiError(null);
     try {
       const res = await fetch("/api/wizard/graphic", {
         method: "POST",
@@ -459,14 +462,19 @@ export function CreationWizardModal({
           createBoardCount: gCreateBoardCount,
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        onCompleted({
-          mode: "GRAPHIC",
-          count: data.createdAssets?.length || 0,
-          message: `Parrilla de ${gRows.length} ideas guardada como Google Sheet en la carpeta de ${activeProject.name} y ${data.createdAssets?.length || 0} piezas de la Semana 1 creadas en el tablero.`,
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        setAiError({
+          code: data.code,
+          message: data.error || "Error guardando la parrilla y creando la card",
         });
+        return;
       }
+      onCompleted({
+        mode: "GRAPHIC",
+        count: data.createdAssets?.length || 0,
+        message: `Parrilla de ${gRows.length} piezas guardada en Google Sheets y agrupada en 1 sola card desplegable (${data.createdAssets?.length || 0} contenidos) en el tablero.`,
+      });
     } finally {
       setBusy(false);
     }
@@ -1507,16 +1515,20 @@ export function CreationWizardModal({
 
               <div className="p-3.5 rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/15 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs text-[#080E12]">
-                  <span>Crear piezas de la Semana 1 directo en el tablero:</span>
+                  <span>
+                    Se creará <strong>1 sola card agrupada</strong> en el tablero con:
+                  </span>
                   <select
                     value={gCreateBoardCount}
                     onChange={(e) => setGCreateBoardCount(Number(e.target.value))}
                     className="rounded-full bg-white border border-[#4C2371]/25 px-3 py-1 text-xs font-bold text-[#4C2371]"
                   >
-                    <option value={0}>Solo guardar Parrilla Sheet (0 tarjetas)</option>
-                    <option value={3}>Primeras 3 piezas (Semana 1)</option>
-                    <option value={5}>Primeras 5 piezas</option>
-                    <option value={gRows.length}>Todas las {gRows.length} piezas</option>
+                    <option value={gRows.length}>
+                      Todas las {gRows.length} piezas (en 1 card)
+                    </option>
+                    <option value={5}>Primeras 5 piezas (en 1 card)</option>
+                    <option value={3}>Primeras 3 piezas (en 1 card)</option>
+                    <option value={0}>Solo guardar Parrilla Sheet (sin card)</option>
                   </select>
                 </div>
 
