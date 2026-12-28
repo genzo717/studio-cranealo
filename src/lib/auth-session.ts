@@ -1,4 +1,11 @@
 export const SESSION_COOKIE_NAME = "cranealo_session";
+export const SUPERADMIN_EMAIL = "valverde@cranealo.com";
+
+export interface EmailVerifyPayload {
+  email: string;
+  code: string;
+  exp: number;
+}
 
 export interface CorporateSessionPayload {
   email: string;
@@ -88,6 +95,39 @@ export async function verifySessionToken(
     const parsed = JSON.parse(jsonStr) as CorporateSessionPayload;
     if (!parsed.email || !parsed.exp || Date.now() > parsed.exp) return null;
     if (!isAllowedCorporateEmail(parsed.email)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function createEmailVerifyToken(
+  email: string,
+  code: string
+): Promise<string> {
+  const payload: EmailVerifyPayload = {
+    email: email.trim().toLowerCase(),
+    code: code.trim(),
+    exp: Date.now() + 20 * 60 * 1000, // 20 minutes
+  };
+  const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const sig = await hmacSign(`verify:${body}`);
+  return `${body}.${sig}`;
+}
+
+export async function verifyEmailVerifyToken(
+  token?: string | null
+): Promise<EmailVerifyPayload | null> {
+  if (!token || !token.includes(".")) return null;
+  try {
+    const [body, sig] = token.split(".");
+    const expectedSig = await hmacSign(`verify:${body}`);
+    if (sig !== expectedSig) return null;
+    const jsonStr = new TextDecoder().decode(fromBase64Url(body));
+    const parsed = JSON.parse(jsonStr) as EmailVerifyPayload;
+    if (!parsed.email || !parsed.code || !parsed.exp || Date.now() > parsed.exp) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;
