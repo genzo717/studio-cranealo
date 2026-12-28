@@ -211,6 +211,11 @@ async function callLLM(params: {
  * Uses Gemini Image Generation (gemini-2.5-flash-image / gemini-2.0-flash-exp-image-generation)
  * or OpenAI (gpt-image-1 / dall-e-3) with the exact same API key!
  */
+let lastSketchImageError = "";
+export function getLastSketchImageError() {
+  return lastSketchImageError;
+}
+
 export async function generateStoryboardSketchImage(params: {
   assetId: string;
   sceneIndex: number;
@@ -241,6 +246,7 @@ STRICT COMPOSITION RULES:
 - ABSOLUTELY NO text, NO words, NO letters, NO captions, NO UI buttons, NO watermarks inside the drawing.`;
 
   const fileName = `${params.assetId}_scene_${params.sceneIndex + 1}_${Date.now()}.png`;
+  lastSketchImageError = "";
 
   // 1) Try Gemini Native Image Generation (prioritizing verified 3.1/2.5 Flash Image models)
   if (useGemini && config.geminiApiKey) {
@@ -291,7 +297,11 @@ STRICT COMPOSITION RULES:
               }),
             }
           );
-          if (!resFallback.ok) continue;
+          if (!resFallback.ok) {
+            const fbErr = await resFallback.text().catch(() => "");
+            lastSketchImageError = `Gemini ${imgModel} (${resFallback.status}): ${fbErr.slice(0, 180)}`;
+            continue;
+          }
           const dataFb = await resFallback.json();
           const partsFb = dataFb.candidates?.[0]?.content?.parts || [];
           const imgPartFb = partsFb.find(

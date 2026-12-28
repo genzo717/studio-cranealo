@@ -4,6 +4,7 @@ import {
   buildClientProfilePromptBlock,
   generateStoryboardWithAI,
   generateStoryboardSketchImage,
+  getLastSketchImageError,
   MissingAiKeyError,
 } from "@/lib/ai";
 import { ensureClientWebsiteContext } from "@/lib/website";
@@ -213,10 +214,12 @@ export async function POST(
         });
 
         if (!imgUrl) {
+          const detail = getLastSketchImageError();
           return NextResponse.json(
             {
-              error:
-                "La IA no pudo generar la imagen del bosquejo. Verifica tu Gemini API Key (con cuota de generación de imágenes) en Integraciones.",
+              error: detail
+                ? `La IA no pudo generar la imagen del bosquejo (${detail}).`
+                : "La IA no pudo generar la imagen del bosquejo. Verifica tu Gemini API Key en Integraciones.",
             },
             { status: 400 }
           );

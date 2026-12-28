@@ -34,6 +34,16 @@ export async function saveMediaFile(params: {
       ? `/exports/${safeName}`
       : `/api/${params.folder}/${safeName}`;
   } catch (err) {
+    // On Vercel serverless without BLOB_READ_WRITE_TOKEN, the filesystem is read-only (EROFS).
+    // For images (storyboards / uploads <= 4MB), fall back to an inline data URL stored in Neon DB!
+    const mime = params.contentType || "image/png";
+    if (
+      params.folder !== "exports" &&
+      mime.startsWith("image/") &&
+      params.buffer.length <= 4 * 1024 * 1024
+    ) {
+      return `data:${mime};base64,${params.buffer.toString("base64")}`;
+    }
     console.warn(`Local filesystem write skipped (${params.folder}/${safeName}):`, err);
     return "";
   }

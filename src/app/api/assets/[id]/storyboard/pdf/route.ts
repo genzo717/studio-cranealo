@@ -91,6 +91,25 @@ async function loadSketchBytes(imageUrl?: string | null): Promise<{
 } | null> {
   if (!imageUrl) return null;
   try {
+    // Support inline base64 data URLs (Vercel fallback when Blob token isn't configured)
+    const dataMatch = imageUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (dataMatch) {
+      const bytes = Buffer.from(dataMatch[2], "base64");
+      const isPng =
+        bytes.length > 4 &&
+        bytes[0] === 0x89 &&
+        bytes[1] === 0x50 &&
+        bytes[2] === 0x4e &&
+        bytes[3] === 0x47;
+      const isJpg =
+        bytes.length > 3 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[2] === 0xff;
+      if (isPng || isJpg) return { bytes, isPng };
+      return null;
+    }
+
     // Support remote HTTPS URLs (e.g. Vercel Blob in production!)
     if (/^https?:\/\//i.test(imageUrl)) {
       const res = await fetch(imageUrl);
