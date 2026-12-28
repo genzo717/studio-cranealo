@@ -368,7 +368,7 @@ export async function getOrSyncPreviousMonthMetricoolInsights(
     };
   }
 
-  // 1. Return cached previous-month snapshot if already synced this month!
+  // 1. Return cached previous-month snapshot if already synced this month (and already has up to Top 8)!
   if (!forceRefresh) {
     const existing = await prisma.metricoolReport.findFirst({
       where: { projectId, fileName: cacheFileName },
@@ -381,15 +381,23 @@ export async function getOrSyncPreviousMonthMetricoolInsights(
       } catch {
         // ignore
       }
-      return {
-        ok: true,
-        cached: true,
-        monthKey,
-        monthLabel,
-        totalPosts: Number(parsedSummary.totalPosts || 0),
-        topInsights: existing.topInsights,
-        summary: parsedSummary,
-      };
+      const cachedTotal = Number(parsedSummary.totalPosts || 0);
+      const cachedTopLen = Array.isArray(parsedSummary.topPosts)
+        ? parsedSummary.topPosts.length
+        : 0;
+      const needsTop8Upgrade = cachedTotal > cachedTopLen && cachedTopLen < 8;
+
+      if (!needsTop8Upgrade) {
+        return {
+          ok: true,
+          cached: true,
+          monthKey,
+          monthLabel,
+          totalPosts: cachedTotal,
+          topInsights: existing.topInsights,
+          summary: parsedSummary,
+        };
+      }
     }
   }
 
@@ -530,14 +538,14 @@ export async function getOrSyncPreviousMonthMetricoolInsights(
     }))
     .sort((a, b) => b.avgInteractions - a.avgInteractions);
 
-  // Rank top 5 winning posts by weighted score (interactions + saved*2 + reach/100)
+  // Rank top 8 winning posts by weighted score (interactions + saved*2 + reach/100)
   const topPosts = [...uniquePosts]
     .sort(
       (a, b) =>
         b.interactions + b.saved * 2 + b.reach / 100 -
         (a.interactions + a.saved * 2 + a.reach / 100)
     )
-    .slice(0, 5);
+    .slice(0, 8);
 
   // Build crisp AI-ready insights string
   let topInsights = "";
@@ -558,9 +566,9 @@ export async function getOrSyncPreviousMonthMetricoolInsights(
       )
       .join("\n");
 
-    topInsights = `ESTADÍSTICAS REALES DE METRICOOL (${monthLabel} — ${uniquePosts.length} publicaciones analizadas):
+    topInsights = `ESTADÍSTICAS REALES DE METRICOOL (${monthLabel} — ${uniquePosts.length} publicaciones analizadas, Top ${topPosts.length} ganadoras):
 • Rendimiento por formato: ${formatLines}
-• Top contenidos que MEJOR funcionaron el mes anterior (${monthLabel}):
+• Top ${topPosts.length} contenidos que MEJOR funcionaron el mes anterior (${monthLabel}):
 ${topLines}
 • Directriz para nuevas ideas: prioriza los formatos y temáticas ganadoras anteriores, replica los ángulos que generaron más guardados/interacciones y evita repetir formatos con bajo alcance.`;
   }

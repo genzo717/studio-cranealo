@@ -12,6 +12,7 @@ import {
   MissingAiKeyError,
 } from "@/lib/ai";
 import { getOrSyncPreviousMonthMetricoolInsights } from "@/lib/metricool";
+import { ensureClientWebsiteContext } from "@/lib/website";
 import {
   createGoogleSheetInFolder,
   listClientDriveHistory,
@@ -77,7 +78,11 @@ export async function POST(request: Request) {
         }
       }
 
-      const fullGuidelines = buildClientProfilePromptBlock(project);
+      const websiteContext = await ensureClientWebsiteContext(project);
+      const fullGuidelines = buildClientProfilePromptBlock({
+        ...project,
+        websiteContext: websiteContext || project.websiteContext,
+      });
 
       const aiGrid = await generateGraphicGridWithAI({
         clientName: project.name.split("—")[0].trim(),

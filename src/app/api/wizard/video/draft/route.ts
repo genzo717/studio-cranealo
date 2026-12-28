@@ -6,6 +6,7 @@ import {
   MissingAiKeyError,
 } from "@/lib/ai";
 import { getOrSyncPreviousMonthMetricoolInsights } from "@/lib/metricool";
+import { ensureClientWebsiteContext } from "@/lib/website";
 
 export async function POST(request: Request) {
   try {
@@ -43,7 +44,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const fullGuidelines = `${buildClientProfilePromptBlock(project)}${metricoolContext}`;
+    const websiteContext = await ensureClientWebsiteContext(project);
+    const fullGuidelines = `${buildClientProfilePromptBlock({
+      ...project,
+      websiteContext: websiteContext || project.websiteContext,
+    })}${metricoolContext}`;
 
     const result = await draftVideoScriptsWithAI({
       clientName: project.name,

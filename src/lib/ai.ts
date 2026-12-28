@@ -716,6 +716,8 @@ export function buildClientProfilePromptBlock(project: {
   pieceQuantities?: string;
   strategicFocus?: string;
   brandManualUrl?: string;
+  websiteUrl?: string;
+  websiteContext?: string;
   brandContext?: string;
   brandGuidelines?: string;
 }): string {
@@ -734,6 +736,7 @@ export function buildClientProfilePromptBlock(project: {
     project.strategicFocus
       ? `Enfoque estratégico y objetivos: ${project.strategicFocus}`
       : "",
+    project.websiteUrl ? `Sitio web oficial del cliente: ${project.websiteUrl}` : "",
     project.brandManualUrl
       ? `Manual de Marca / Brandbook: ${project.brandManualUrl}`
       : "",
@@ -743,9 +746,104 @@ export function buildClientProfilePromptBlock(project: {
     project.brandGuidelines
       ? `Tono de voz y lineamientos de marca: ${project.brandGuidelines}`
       : "",
+    project.websiteContext
+      ? `INFORMACIÓN EXTRAÍDA DEL SITIO WEB DEL CLIENTE:\n${project.websiteContext}`
+      : "",
   ].filter(Boolean);
 
   return lines.join("\n");
+}
+
+/**
+ * 4.5 Real AI Strategic Pillars Generator for the Content Creation Wizard
+ * Replaces generic hardcoded defaults in Pilar 1 & Pilar 3 with hyper-tailored,
+ * fresh ideas grounded in the client's full profile, website, Drive history, and Top 8 Metricool stats.
+ */
+export async function generateWizardPillarsWithAI(params: {
+  clientName: string;
+  monthLabel: string;
+  cadence: string;
+  targetCount: number;
+  clientProfileBlock: string;
+  metricoolInsights: string;
+  driveHistoryContext: string;
+  selectedEphemeris: EphemerisItem[];
+}): Promise<{
+  clientTopics: string;
+  creativeNotes: string;
+  videoTopics: string[];
+  aiUsed: true;
+  provider: string;
+}> {
+  const systemPrompt = `Eres el Director Creativo y Head of Content de la agencia Cranealo.
+Vas a proponer los pilares estratégicos para iniciar la creación de contenido del mes de un cliente específico.
+REGLAS ESTRICTAS:
+1. PROHIBIDO usar frases genéricas como "Campaña principal del mes", "Lanzamiento / Producto estrella", "Servicio técnico y soporte" o "Recap con fotos reales del equipo".
+2. Cada línea debe nombrar productos, servicios, soluciones, diferenciales o temáticas REALES de este cliente (tomadas de su perfil, sitio web oficial, carpeta de Drive y Top 8 de Metricool del mes anterior).
+3. En PILAR 3 (Propuestas creativas de Cranealo), apóyate explícitamente en los formatos y ángulos que MEJOR funcionaron en las estadísticas Top 8 de Metricool del mes anterior, proponiendo ideas frescas, accionables y variadas.
+4. Responde en español latinoamericano profesional.
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{
+  "clientTopics": [
+    "Tema específico 1 del cliente para comunicar este mes (concreto y alineado a su oferta real)",
+    "Tema específico 2...",
+    "Tema específico 3...",
+    "Tema específico 4..."
+  ],
+  "creativeNotes": "3 a 4 propuestas creativas concretas de Cranealo separadas por saltos de línea, explicando formato ganador (según Metricool), ángulo y ejecución visual.",
+  "videoTopics": [
+    "VIDEO 1 - TÍTULO ESPECÍFICO BASADO EN EL CLIENTE Y METRICOOL",
+    "VIDEO 2 - TÍTULO ESPECÍFICO..."
+  ]
+}`;
+
+  const userPrompt = `Cliente / Marca: ${params.clientName}
+Mes a planificar: ${params.monthLabel} | Frecuencia: ${params.cadence} | Cantidad estimada de piezas: ${params.targetCount}
+
+PERFIL COMPLETO + SITIO WEB DEL CLIENTE:
+${params.clientProfileBlock || "Sin perfil detallado aún."}
+
+ESTADÍSTICAS REALES DE METRICOOL (MES ANTERIOR — TOP 8):
+${params.metricoolInsights || "Sin datos previos de Metricool conectados."}
+
+HISTORIAL EN GOOGLE DRIVE DEL CLIENTE (para evitar repetir y mantener continuidad):
+${params.driveHistoryContext || "Sin historial previo."}
+
+EFEMÉRIDES DEL MES SELECCIONADAS:
+${
+  params.selectedEphemeris.length > 0
+    ? params.selectedEphemeris.map((e) => `- ${e.fecha}: ${e.evento}`).join("\n")
+    : "Ninguna seleccionada aún."
+}`;
+
+  const llm = await callLLM({ systemPrompt, userPrompt });
+  const parsed = JSON.parse(extractJsonBlock(llm.text));
+
+  const topicsArr: string[] = Array.isArray(parsed.clientTopics)
+    ? parsed.clientTopics.map((t: unknown) => String(t).trim()).filter(Boolean)
+    : typeof parsed.clientTopics === "string"
+    ? parsed.clientTopics
+        .split("\n")
+        .map((s: string) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  const creativeNotes = Array.isArray(parsed.creativeNotes)
+    ? parsed.creativeNotes.map((c: unknown) => String(c).trim()).filter(Boolean).join("\n")
+    : String(parsed.creativeNotes || "").trim();
+
+  const videoTopics: string[] = Array.isArray(parsed.videoTopics)
+    ? parsed.videoTopics.map((v: unknown) => String(v).trim()).filter(Boolean)
+    : [];
+
+  return {
+    clientTopics: topicsArr.join("\n"),
+    creativeNotes,
+    videoTopics,
+    aiUsed: true,
+    provider: llm.provider,
+  };
 }
 
 /**
@@ -758,6 +856,7 @@ export async function analyzeClientDriveContextWithAI(params: {
   contactName: string;
   existingContext?: string;
   existingGuidelines?: string;
+  websiteContext?: string;
   driveKnowledge: {
     totalFilesScanned: number;
     folderNames: string[];
@@ -811,7 +910,11 @@ ARCHIVOS RECIENTES EN DRIVE (${params.driveKnowledge.totalFilesScanned} totales)
 ${params.driveKnowledge.fileNames.join(", ") || "Ninguno"}
 
 CONTENIDO REAL EXTRAÍDO DE DOCUMENTOS / PARRILLAS DEL CLIENTE:
-${excerptsBlock}`;
+${excerptsBlock}${
+    params.websiteContext
+      ? `\n\nINFORMACIÓN DEL SITIO WEB OFICIAL DEL CLIENTE:\n${params.websiteContext}`
+      : ""
+  }`;
 
   const llm = await callLLM({ systemPrompt, userPrompt });
   const parsed = JSON.parse(extractJsonBlock(llm.text));

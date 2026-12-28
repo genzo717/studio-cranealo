@@ -16,6 +16,7 @@ import {
   X,
   BarChart3,
   RefreshCw,
+  Globe,
 } from "lucide-react";
 import { StudioNavbar } from "@/components/StudioNavbar";
 import {
@@ -43,6 +44,8 @@ interface ClientProfile {
   metricoolBrand?: string;
   strategicFocus?: string;
   brandManualUrl?: string;
+  websiteUrl?: string;
+  websiteContext?: string;
   brandContext: string;
   brandGuidelines: string;
   _count?: { assets: number; inboundMessages: number };
@@ -72,6 +75,8 @@ export default function ClientsPage() {
   const [loadingMcBrands, setLoadingMcBrands] = useState(false);
   const [syncingMc, setSyncingMc] = useState(false);
   const [mcSyncInfo, setMcSyncInfo] = useState<string | null>(null);
+  const [analyzingWeb, setAnalyzingWeb] = useState(false);
+  const [webInfo, setWebInfo] = useState<string | null>(null);
 
   // Edit form
   const [form, setForm] = useState<Partial<ClientProfile>>({});
@@ -137,6 +142,9 @@ export default function ClientsPage() {
   const handleSelect = (c: ClientProfile) => {
     setSelectedId(c.id);
     setForm(c);
+    setDriveAnalysisInfo(null);
+    setMcSyncInfo(null);
+    setWebInfo(null);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -798,6 +806,123 @@ export default function ClientsPage() {
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Sitio Web Oficial del Cliente (consultado por la IA) */}
+              <div className="p-4 rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/15 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[#4C2371]" />
+                    <span className="font-tech text-[10px] text-[#4C2371] font-bold">
+                      SITIO WEB DEL CLIENTE (LA IA LO CONSULTA PARA ENRIQUECER CONTENIDOS)
+                    </span>
+                  </div>
+                  {form.websiteUrl && (
+                    <a
+                      href={
+                        form.websiteUrl.startsWith("http")
+                          ? form.websiteUrl
+                          : `https://${form.websiteUrl}`
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#4C2371] hover:underline"
+                    >
+                      Abrir web <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="url"
+                    value={form.websiteUrl || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, websiteUrl: e.target.value })
+                    }
+                    placeholder="https://www.cliente.com"
+                    className="flex-1 min-w-[220px] rounded-xl border border-[#4C2371]/25 bg-white px-3 py-2 text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    disabled={analyzingWeb || !form.websiteUrl?.trim()}
+                    onClick={async () => {
+                      if (!selectedId || !form.websiteUrl?.trim()) return;
+                      setAnalyzingWeb(true);
+                      setWebInfo(null);
+                      try {
+                        const res = await fetch(
+                          `/api/projects/${selectedId}/analyze-website`,
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              websiteUrl: form.websiteUrl,
+                            }),
+                          }
+                        );
+                        const json = await res.json();
+                        if (res.ok && json.ok) {
+                          setForm((prev) => ({
+                            ...prev,
+                            websiteUrl: json.project?.websiteUrl || prev.websiteUrl,
+                            websiteContext: json.websiteContext || "",
+                          }));
+                          setWebInfo(
+                            `✓ Web consultada (${json.pagesRead || 1} página(s) leídas: "${
+                              json.title || form.websiteUrl
+                            }"). La IA usará esta información automáticamente.`
+                          );
+                          await loadClients();
+                        } else {
+                          setWebInfo(
+                            `Error: ${json.error || "No se pudo consultar la web."}`
+                          );
+                        }
+                      } finally {
+                        setAnalyzingWeb(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#080E12] hover:bg-[#4C2371] disabled:opacity-50 text-[#FACC15] hover:text-white px-4 py-2 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    <Sparkles
+                      className={`w-3.5 h-3.5 ${
+                        analyzingWeb ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>
+                      {analyzingWeb ? "Consultando web..." : "Consultar Web con IA"}
+                    </span>
+                  </button>
+                </div>
+
+                {webInfo && (
+                  <div
+                    className={`p-2.5 rounded-xl text-xs ${
+                      webInfo.startsWith("Error:")
+                        ? "bg-red-50 border border-red-200 text-red-800"
+                        : "bg-[#00D294]/15 border border-[#00D294]/40 text-[#046C4E]"
+                    }`}
+                  >
+                    {webInfo}
+                  </div>
+                )}
+
+                {form.websiteContext && (
+                  <div>
+                    <label className="font-tech text-[9px] text-[#4E4756] block mb-1">
+                      RESUMEN EXTRAÍDO DE LA WEB (EDITABLE)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={form.websiteContext}
+                      onChange={(e) =>
+                        setForm({ ...form, websiteContext: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-[#4C2371]/15 bg-white p-2.5 text-[11px] leading-relaxed text-[#4E4756]"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>

@@ -132,12 +132,16 @@ export function CreationWizardModal({
   const [gMetricoolFileName, setGMetricoolFileName] = useState("");
   const [gMetricoolAutoBadge, setGMetricoolAutoBadge] = useState("");
   const [gAnalyzingMetricool, setGAnalyzingMetricool] = useState(false);
-  const [gClientTopics, setGClientTopics] = useState(
-    "Campaña principal del mes\nLanzamiento / Producto estrella\nServicio técnico y soporte"
-  );
-  const [gCreativeNotes, setGCreativeNotes] = useState(
-    "Recap con fotos reales del equipo + Carrusel educativo de alto valor"
-  );
+  const [gClientTopics, setGClientTopics] = useState("");
+  const [gCreativeNotes, setGCreativeNotes] = useState("");
+  const [gGeneratingPillars, setGGeneratingPillars] = useState(false);
+  const [gPillarsForKey, setGPillarsForKey] = useState("");
+  const [gPillarsSources, setGPillarsSources] = useState<{
+    profile?: boolean;
+    website?: boolean;
+    metricool?: boolean;
+    drive?: boolean;
+  } | null>(null);
   const [gSelectedEphemeris, setGSelectedEphemeris] = useState<EphemerisItem[]>(
     EPHEMERIS_CATALOG["Diciembre 2026"].slice(0, 4)
   );
@@ -163,6 +167,10 @@ export function CreationWizardModal({
       setGMetricoolFileName("");
     }
     setGMetricoolAutoBadge("");
+    setGClientTopics("");
+    setGCreativeNotes("");
+    setGPillarsForKey("");
+    setGPillarsSources(null);
 
     // Auto-pull (or reuse monthly cache of) previous month's real Metricool data in the background!
     if (p.metricoolBlogId) {
@@ -180,6 +188,10 @@ export function CreationWizardModal({
             );
           } else {
             setGMetricoolAutoBadge("");
+    setGClientTopics("");
+    setGCreativeNotes("");
+    setGPillarsForKey("");
+    setGPillarsSources(null);
           }
         })
         .catch(() => setGMetricoolAutoBadge(""));
@@ -331,6 +343,52 @@ export function CreationWizardModal({
       return [...prev, item];
     });
   };
+
+  const handleGeneratePillarsWithAI = async (force = false) => {
+    if (!activeProject) return;
+    const key = `${activeProject.id}|${gMonth}|${cadence}`;
+    if (!force && gPillarsForKey === key && (gClientTopics.trim() || gCreativeNotes.trim())) {
+      return;
+    }
+    setGGeneratingPillars(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/wizard/pillars", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: activeProject.id,
+          monthLabel: gMonth,
+          cadence,
+          targetCount: gTargetCount,
+          metricoolInsights: gMetricoolInsights,
+          selectedEphemeris: gSelectedEphemeris,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiError({
+          code: data.code,
+          message: data.error || "Error generando pilares estratégicos con IA",
+        });
+        return;
+      }
+      if (data.clientTopics) setGClientTopics(data.clientTopics);
+      if (data.creativeNotes) setGCreativeNotes(data.creativeNotes);
+      setGPillarsSources(data.usedSources || null);
+      setGPillarsForKey(key);
+    } finally {
+      setGGeneratingPillars(false);
+    }
+  };
+
+  // Auto-generate personalized AI pillars whenever entering Step 2 of the Graphic/Mixed Wizard
+  useEffect(() => {
+    if (branch === "GRAPHIC" && step === 2 && activeProject) {
+      handleGeneratePillarsWithAI(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branch, step, activeProject?.id, gMonth]);
 
   const handleProposeGraphicGrid = async () => {
     if (!activeProject) return;
@@ -1131,6 +1189,57 @@ export function CreationWizardModal({
           {/* ============================================================== */}
           {branch === "GRAPHIC" && step === 2 && (
             <div className="space-y-5">
+              {/* AI Dynamic Pillars Status Bar */}
+              <div className="p-3.5 rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/20 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Sparkles
+                    className={`w-4 h-4 text-[#4C2371] ${
+                      gGeneratingPillars ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span className="font-semibold text-[#080E12]">
+                    {gGeneratingPillars
+                      ? `IA generando pilares únicos para ${activeProject?.name || "este cliente"} (Perfil + Web + Top 8 Metricool)...`
+                      : "Pilares generados con IA para este cliente"}
+                  </span>
+                  {gPillarsSources && !gGeneratingPillars && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {gPillarsSources.profile && (
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#4C2371]/20 text-[10px] font-mono text-[#4C2371]">
+                          ✓ Perfil
+                        </span>
+                      )}
+                      {gPillarsSources.website && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#00D294]/15 border border-[#00D294]/40 text-[10px] font-mono text-[#046C4E]">
+                          ✓ Web
+                        </span>
+                      )}
+                      {gPillarsSources.metricool && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FACC15]/25 border border-[#FACC15]/60 text-[10px] font-mono text-[#080E12]">
+                          ✓ Metricool Top 8
+                        </span>
+                      )}
+                      {gPillarsSources.drive && (
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#4C2371]/20 text-[10px] font-mono text-[#4C2371]">
+                          ✓ Drive
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={gGeneratingPillars}
+                  onClick={() => handleGeneratePillarsWithAI(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#080E12] hover:bg-[#4C2371] disabled:opacity-50 text-[#FACC15] hover:text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>
+                    {gGeneratingPillars ? "Generando..." : "Regenerar Pilares con IA"}
+                  </span>
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-white border border-[#4C2371]/15 space-y-2">
                   <label className="font-tech text-[9px] text-[#4C2371] block">
@@ -1140,6 +1249,11 @@ export function CreationWizardModal({
                     rows={5}
                     value={gClientTopics}
                     onChange={(e) => setGClientTopics(e.target.value)}
+                    placeholder={
+                      gGeneratingPillars
+                        ? "Analizando perfil, sitio web y Metricool del cliente..."
+                        : "Temas específicos del cliente generados por IA (puedes editarlos libremente)..."
+                    }
                     className="w-full rounded-xl border border-[#4C2371]/15 bg-[#F6F3FA]/40 p-3 text-xs focus:outline-none focus:border-[#4C2371]"
                   />
                 </div>
@@ -1152,7 +1266,11 @@ export function CreationWizardModal({
                     rows={5}
                     value={gCreativeNotes}
                     onChange={(e) => setGCreativeNotes(e.target.value)}
-                    placeholder="Ideas proactivas basadas en tendencias y en lo que mejor funcionó en Metricool..."
+                    placeholder={
+                      gGeneratingPillars
+                        ? "Creando propuestas basadas en el Top 8 de Metricool del mes anterior..."
+                        : "Propuestas creativas de Cranealo basadas en Metricool Top 8, web y perfil..."
+                    }
                     className="w-full rounded-xl border border-[#4C2371]/15 bg-[#F6F3FA]/40 p-3 text-xs focus:outline-none focus:border-[#4C2371]"
                   />
                 </div>

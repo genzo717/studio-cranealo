@@ -63,6 +63,10 @@ export async function PATCH(
           body.strategicFocus !== undefined ? body.strategicFocus : undefined,
         brandManualUrl:
           body.brandManualUrl !== undefined ? body.brandManualUrl : undefined,
+        websiteUrl:
+          body.websiteUrl !== undefined ? body.websiteUrl : undefined,
+        websiteContext:
+          body.websiteContext !== undefined ? body.websiteContext : undefined,
         brandContext: body.brandContext !== undefined ? body.brandContext : undefined,
         brandGuidelines: body.brandGuidelines !== undefined ? body.brandGuidelines : undefined,
       },

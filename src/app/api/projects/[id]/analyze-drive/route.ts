@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { extractClientDriveKnowledge } from "@/lib/google-drive";
 import { analyzeClientDriveContextWithAI, MissingAiKeyError } from "@/lib/ai";
+import { ensureClientWebsiteContext } from "@/lib/website";
 
 export async function POST(
   request: Request,
@@ -36,11 +37,14 @@ export async function POST(
       );
     }
 
+    const websiteContext = await ensureClientWebsiteContext(project);
+
     const enriched = await analyzeClientDriveContextWithAI({
       clientName: project.name,
       contactName: project.clientName,
       existingContext: project.brandContext,
       existingGuidelines: project.brandGuidelines,
+      websiteContext: websiteContext || project.websiteContext,
       driveKnowledge: driveRes.data,
     });
 

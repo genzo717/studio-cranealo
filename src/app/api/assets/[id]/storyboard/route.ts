@@ -6,6 +6,7 @@ import {
   generateStoryboardSketchImage,
   MissingAiKeyError,
 } from "@/lib/ai";
+import { ensureClientWebsiteContext } from "@/lib/website";
 
 const ACCENT_PALETTE = ["#FACC15", "#7E4CA5", "#00D294", "#C07EFF", "#A3E635"];
 
@@ -95,8 +96,9 @@ export async function POST(
         body.referenceUrl || asset.scriptReferences || ""
       ).trim();
 
-      const [referenceContext] = await Promise.all([
+      const [referenceContext, websiteContext] = await Promise.all([
         fetchReferenceMetadata(effectiveRefUrl),
+        ensureClientWebsiteContext(asset.project),
       ]);
 
       const proposedBody = [
@@ -107,7 +109,10 @@ export async function POST(
         .filter((s) => Boolean(s && s.trim()))
         .join("\n\n");
 
-      const clientProfile = buildClientProfilePromptBlock(asset.project);
+      const clientProfile = buildClientProfilePromptBlock({
+        ...asset.project,
+        websiteContext: websiteContext || asset.project.websiteContext,
+      });
 
       const aiResult = await generateStoryboardWithAI(
         {
