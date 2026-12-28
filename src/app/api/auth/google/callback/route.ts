@@ -9,7 +9,8 @@ import {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || url.origin;
+  const envUrl = process.env.NEXT_APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  const origin = envUrl?.replace(/\/$/, "") || url.origin;
   const code = url.searchParams.get("code");
   const error = url.searchParams.get("error");
 

@@ -19,6 +19,8 @@ import {
   Users,
   Zap,
   Plug,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { StudioNavbar } from "@/components/StudioNavbar";
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab";
@@ -114,6 +116,7 @@ export default function SettingsPage() {
   // Google one-time OAuth app credentials
   const [gClientId, setGClientId] = useState("");
   const [gClientSecret, setGClientSecret] = useState("");
+  const [showGoogleSecret, setShowGoogleSecret] = useState(false);
   const [testEmailTo, setTestEmailTo] = useState("");
 
   // AI form
@@ -557,17 +560,31 @@ export default function SettingsPage() {
                     placeholder="Google Client ID (xxxx.apps.googleusercontent.com)"
                     className="w-full rounded-xl border border-[#4C2371]/20 bg-white px-3 py-2 text-xs font-mono"
                   />
-                  <input
-                    type="password"
-                    value={gClientSecret}
-                    onChange={(e) => setGClientSecret(e.target.value)}
-                    placeholder={
-                      data.google.hasClientSecret
-                        ? "Client Secret guardado (dejar vacío para conservar)"
-                        : "Google Client Secret (GOCSPX-...)"
-                    }
-                    className="w-full rounded-xl border border-[#4C2371]/20 bg-white px-3 py-2 text-xs font-mono"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showGoogleSecret ? "text" : "password"}
+                      value={gClientSecret}
+                      onChange={(e) => setGClientSecret(e.target.value)}
+                      placeholder={
+                        data.google.hasClientSecret
+                          ? "Client Secret guardado (dejar vacío para conservar)"
+                          : "Google Client Secret (GOCSPX-...)"
+                      }
+                      className="w-full rounded-xl border border-[#4C2371]/20 bg-white pl-3 pr-9 py-2 text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowGoogleSecret((v) => !v)}
+                      title={showGoogleSecret ? "Ocultar secreto" : "Ver secreto"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4E4756] hover:text-[#4C2371] cursor-pointer"
+                    >
+                      {showGoogleSecret ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="button"

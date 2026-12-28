@@ -409,138 +409,7 @@ ${params.topics.map((t, i) => `${i + 1}. ${t}`).join("\n")}`;
   };
 }
 
-/**
- * Formats all structured client profile fields into a rich context block
- * so every AI generation (scripts, storyboards, mixed grids) strictly honors
- * the client's industry, cadence, piece mix, focus, brand manual, and tone.
- */
-export function buildClientProfilePromptBlock(project: {
-  name?: string;
-  clientName?: string;
-  industry?: string;
-  monthlyPieceCount?: number;
-  defaultCadence?: string;
-  pieceMix?: string;
-  strategicFocus?: string;
-  brandManualUrl?: string;
-  brandContext?: string;
-  brandGuidelines?: string;
-}): string {
-  const lines = [
-    project.industry ? `Rubro / Industria: ${project.industry}` : "",
-    project.defaultCadence
-      ? `Frecuencia habitual de entregas: ${project.defaultCadence}`
-      : "",
-    project.monthlyPieceCount
-      ? `Cantidad habitual de contenidos por entrega: ${project.monthlyPieceCount} piezas`
-      : "",
-    project.pieceMix ? `Mix y tipos de piezas: ${project.pieceMix}` : "",
-    project.strategicFocus
-      ? `Enfoque estratégico y objetivos: ${project.strategicFocus}`
-      : "",
-    project.brandManualUrl
-      ? `Manual de Marca / Brandbook: ${project.brandManualUrl}`
-      : "",
-    project.brandContext
-      ? `Contexto del cliente y oferta: ${project.brandContext}`
-      : "",
-    project.brandGuidelines
-      ? `Tono de voz y lineamientos de marca: ${project.brandGuidelines}`
-      : "",
-  ].filter(Boolean);
 
-  return lines.join("\n");
-}
-
-/**
- * 5. Real AI Client Drive Context Analyzer
- * Reads folder structure + real Google Docs/Sheets/Slides excerpts from the client's
- * Drive folder and synthesizes a rich, structured agency client profile.
- */
-export async function analyzeClientDriveContextWithAI(params: {
-  clientName: string;
-  contactName: string;
-  existingContext?: string;
-  existingGuidelines?: string;
-  driveKnowledge: {
-    totalFilesScanned: number;
-    folderNames: string[];
-    fileNames: string[];
-    brandManualUrl: string;
-    excerpts: Array<{ name: string; mimeType: string; excerpt: string }>;
-  };
-}): Promise<{
-  industry: string;
-  monthlyPieceCount: number;
-  defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL";
-  pieceMix: string;
-  strategicFocus: string;
-  brandManualUrl: string;
-  brandContext: string;
-  brandGuidelines: string;
-}> {
-  const systemPrompt = `Eres el Director de Estrategia Digital de la agencia Cranealo.
-Acabas de auditar la carpeta real de Google Drive de un cliente (subcarpetas, nombres de archivos, guiones en Google Docs, parrillas en Google Sheets y presentaciones).
-Tu misión es extraer y estructurar un PERFIL COMPLETO DEL CLIENTE en español latinoamericano profesional para que toda futura creación de guiones, storyboards y parrillas de contenido sea 100% fiel a esta marca.
-
-Devuelve EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
-{
-  "industry": "Rubro o industria exacta del cliente (ej. Diagnóstico médico y equipos de laboratorio, Remodelaciones residenciales, etc.)",
-  "monthlyPieceCount": 12,
-  "defaultCadence": "MENSUAL",
-  "pieceMix": "Tipos de piezas y proporción que maneja el cliente (ej. 4 Reels/Videos, 4 Carruseles educativos, 4 Posts estáticos + Historias)",
-  "strategicFocus": "Enfoque estratégico, pilares principales de contenido y objetivos comerciales detectados.",
-  "brandManualUrl": "",
-  "brandContext": "Resumen estratégico completo: productos/servicios clave, público objetivo, propuesta de valor, campañas recientes y temas recurrentes detectados en su Drive.",
-  "brandGuidelines": "Tono de voz, estilo visual/comunicacional, CTAs habituales y reglas o cuidados de marca."
-}
-Nota: defaultCadence debe ser estrictamente "MENSUAL", "BISEMANAL" o "SEMANAL".`;
-
-  const excerptsBlock =
-    params.driveKnowledge.excerpts.length > 0
-      ? params.driveKnowledge.excerpts
-        .map((e, i) => `[ARCHIVO ${i + 1}: ${e.name}]\n${e.excerpt}`)
-        .join("\n\n")
-      : "No se encontraron Google Docs/Sheets con texto legible; infiere el máximo contexto útil desde la estructura de carpetas, nombres de archivos y contexto previo.";
-
-  const userPrompt = `Cliente / Marca: ${params.clientName} (Contacto: ${params.contactName})
-Contexto previo guardado: ${params.existingContext || "Ninguno"}
-Lineamientos previos: ${params.existingGuidelines || "Ninguno"}
-Manual de marca detectado en Drive: ${params.driveKnowledge.brandManualUrl || "No detectado"}
-
-SUBCARPETAS EN DRIVE:
-${params.driveKnowledge.folderNames.join(", ") || "Ninguna"}
-
-ARCHIVOS RECIENTES EN DRIVE (${params.driveKnowledge.totalFilesScanned} totales):
-${params.driveKnowledge.fileNames.join(", ") || "Ninguno"}
-
-CONTENIDO REAL EXTRAÍDO DE DOCUMENTOS / PARRILLAS DEL CLIENTE:
-${excerptsBlock}`;
-
-  const llm = await callLLM({ systemPrompt, userPrompt });
-  const parsed = JSON.parse(extractJsonBlock(llm.text));
-
-  const rawCadence = String(parsed.defaultCadence || "MENSUAL").toUpperCase();
-  const defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL" =
-    rawCadence === "SEMANAL"
-      ? "SEMANAL"
-      : rawCadence === "BISEMANAL"
-        ? "BISEMANAL"
-        : "MENSUAL";
-
-  return {
-    industry: String(parsed.industry || ""),
-    monthlyPieceCount: Math.max(1, Number(parsed.monthlyPieceCount || 12)),
-    defaultCadence,
-    pieceMix: String(parsed.pieceMix || ""),
-    strategicFocus: String(parsed.strategicFocus || ""),
-    brandManualUrl: String(
-      params.driveKnowledge.brandManualUrl || parsed.brandManualUrl || ""
-    ),
-    brandContext: String(parsed.brandContext || ""),
-    brandGuidelines: String(parsed.brandGuidelines || ""),
-  };
-}
 
 
 /**
@@ -736,138 +605,7 @@ ${params.rawText ? `Contenido extraído:\n${params.rawText.slice(0, 8000)}` : "A
   };
 }
 
-/**
- * Formats all structured client profile fields into a rich context block
- * so every AI generation (scripts, storyboards, mixed grids) strictly honors
- * the client's industry, cadence, piece mix, focus, brand manual, and tone.
- */
-export function buildClientProfilePromptBlock(project: {
-  name?: string;
-  clientName?: string;
-  industry?: string;
-  monthlyPieceCount?: number;
-  defaultCadence?: string;
-  pieceMix?: string;
-  strategicFocus?: string;
-  brandManualUrl?: string;
-  brandContext?: string;
-  brandGuidelines?: string;
-}): string {
-  const lines = [
-    project.industry ? `Rubro / Industria: ${project.industry}` : "",
-    project.defaultCadence
-      ? `Frecuencia habitual de entregas: ${project.defaultCadence}`
-      : "",
-    project.monthlyPieceCount
-      ? `Cantidad habitual de contenidos por entrega: ${project.monthlyPieceCount} piezas`
-      : "",
-    project.pieceMix ? `Mix y tipos de piezas: ${project.pieceMix}` : "",
-    project.strategicFocus
-      ? `Enfoque estratégico y objetivos: ${project.strategicFocus}`
-      : "",
-    project.brandManualUrl
-      ? `Manual de Marca / Brandbook: ${project.brandManualUrl}`
-      : "",
-    project.brandContext
-      ? `Contexto del cliente y oferta: ${project.brandContext}`
-      : "",
-    project.brandGuidelines
-      ? `Tono de voz y lineamientos de marca: ${project.brandGuidelines}`
-      : "",
-  ].filter(Boolean);
 
-  return lines.join("\n");
-}
-
-/**
- * 5. Real AI Client Drive Context Analyzer
- * Reads folder structure + real Google Docs/Sheets/Slides excerpts from the client's
- * Drive folder and synthesizes a rich, structured agency client profile.
- */
-export async function analyzeClientDriveContextWithAI(params: {
-  clientName: string;
-  contactName: string;
-  existingContext?: string;
-  existingGuidelines?: string;
-  driveKnowledge: {
-    totalFilesScanned: number;
-    folderNames: string[];
-    fileNames: string[];
-    brandManualUrl: string;
-    excerpts: Array<{ name: string; mimeType: string; excerpt: string }>;
-  };
-}): Promise<{
-  industry: string;
-  monthlyPieceCount: number;
-  defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL";
-  pieceMix: string;
-  strategicFocus: string;
-  brandManualUrl: string;
-  brandContext: string;
-  brandGuidelines: string;
-}> {
-  const systemPrompt = `Eres el Director de Estrategia Digital de la agencia Cranealo.
-Acabas de auditar la carpeta real de Google Drive de un cliente (subcarpetas, nombres de archivos, guiones en Google Docs, parrillas en Google Sheets y presentaciones).
-Tu misión es extraer y estructurar un PERFIL COMPLETO DEL CLIENTE en español latinoamericano profesional para que toda futura creación de guiones, storyboards y parrillas de contenido sea 100% fiel a esta marca.
-
-Devuelve EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
-{
-  "industry": "Rubro o industria exacta del cliente (ej. Diagnóstico médico y equipos de laboratorio, Remodelaciones residenciales, etc.)",
-  "monthlyPieceCount": 12,
-  "defaultCadence": "MENSUAL",
-  "pieceMix": "Tipos de piezas y proporción que maneja el cliente (ej. 4 Reels/Videos, 4 Carruseles educativos, 4 Posts estáticos + Historias)",
-  "strategicFocus": "Enfoque estratégico, pilares principales de contenido y objetivos comerciales detectados.",
-  "brandManualUrl": "",
-  "brandContext": "Resumen estratégico completo: productos/servicios clave, público objetivo, propuesta de valor, campañas recientes y temas recurrentes detectados en su Drive.",
-  "brandGuidelines": "Tono de voz, estilo visual/comunicacional, CTAs habituales y reglas o cuidados de marca."
-}
-Nota: defaultCadence debe ser estrictamente "MENSUAL", "BISEMANAL" o "SEMANAL".`;
-
-  const excerptsBlock =
-    params.driveKnowledge.excerpts.length > 0
-      ? params.driveKnowledge.excerpts
-        .map((e, i) => `[ARCHIVO ${i + 1}: ${e.name}]\n${e.excerpt}`)
-        .join("\n\n")
-      : "No se encontraron Google Docs/Sheets con texto legible; infiere el máximo contexto útil desde la estructura de carpetas, nombres de archivos y contexto previo.";
-
-  const userPrompt = `Cliente / Marca: ${params.clientName} (Contacto: ${params.contactName})
-Contexto previo guardado: ${params.existingContext || "Ninguno"}
-Lineamientos previos: ${params.existingGuidelines || "Ninguno"}
-Manual de marca detectado en Drive: ${params.driveKnowledge.brandManualUrl || "No detectado"}
-
-SUBCARPETAS EN DRIVE:
-${params.driveKnowledge.folderNames.join(", ") || "Ninguna"}
-
-ARCHIVOS RECIENTES EN DRIVE (${params.driveKnowledge.totalFilesScanned} totales):
-${params.driveKnowledge.fileNames.join(", ") || "Ninguno"}
-
-CONTENIDO REAL EXTRAÍDO DE DOCUMENTOS / PARRILLAS DEL CLIENTE:
-${excerptsBlock}`;
-
-  const llm = await callLLM({ systemPrompt, userPrompt });
-  const parsed = JSON.parse(extractJsonBlock(llm.text));
-
-  const rawCadence = String(parsed.defaultCadence || "MENSUAL").toUpperCase();
-  const defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL" =
-    rawCadence === "SEMANAL"
-      ? "SEMANAL"
-      : rawCadence === "BISEMANAL"
-        ? "BISEMANAL"
-        : "MENSUAL";
-
-  return {
-    industry: String(parsed.industry || ""),
-    monthlyPieceCount: Math.max(1, Number(parsed.monthlyPieceCount || 12)),
-    defaultCadence,
-    pieceMix: String(parsed.pieceMix || ""),
-    strategicFocus: String(parsed.strategicFocus || ""),
-    brandManualUrl: String(
-      params.driveKnowledge.brandManualUrl || parsed.brandManualUrl || ""
-    ),
-    brandContext: String(parsed.brandContext || ""),
-    brandGuidelines: String(parsed.brandGuidelines || ""),
-  };
-}
 
 
 /**
@@ -959,138 +697,9 @@ ${params.creativeNotes}`;
   };
 }
 
-/**
- * Formats all structured client profile fields into a rich context block
- * so every AI generation (scripts, storyboards, mixed grids) strictly honors
- * the client's industry, cadence, piece mix, focus, brand manual, and tone.
- */
-export function buildClientProfilePromptBlock(project: {
-  name?: string;
-  clientName?: string;
-  industry?: string;
-  monthlyPieceCount?: number;
-  defaultCadence?: string;
-  pieceMix?: string;
-  strategicFocus?: string;
-  brandManualUrl?: string;
-  brandContext?: string;
-  brandGuidelines?: string;
-}): string {
-  const lines = [
-    project.industry ? `Rubro / Industria: ${project.industry}` : "",
-    project.defaultCadence
-      ? `Frecuencia habitual de entregas: ${project.defaultCadence}`
-      : "",
-    project.monthlyPieceCount
-      ? `Cantidad habitual de contenidos por entrega: ${project.monthlyPieceCount} piezas`
-      : "",
-    project.pieceMix ? `Mix y tipos de piezas: ${project.pieceMix}` : "",
-    project.strategicFocus
-      ? `Enfoque estratégico y objetivos: ${project.strategicFocus}`
-      : "",
-    project.brandManualUrl
-      ? `Manual de Marca / Brandbook: ${project.brandManualUrl}`
-      : "",
-    project.brandContext
-      ? `Contexto del cliente y oferta: ${project.brandContext}`
-      : "",
-    project.brandGuidelines
-      ? `Tono de voz y lineamientos de marca: ${project.brandGuidelines}`
-      : "",
-  ].filter(Boolean);
 
-  return lines.join("\n");
-}
 
-/**
- * 5. Real AI Client Drive Context Analyzer
- * Reads folder structure + real Google Docs/Sheets/Slides excerpts from the client's
- * Drive folder and synthesizes a rich, structured agency client profile.
- */
-export async function analyzeClientDriveContextWithAI(params: {
-  clientName: string;
-  contactName: string;
-  existingContext?: string;
-  existingGuidelines?: string;
-  driveKnowledge: {
-    totalFilesScanned: number;
-    folderNames: string[];
-    fileNames: string[];
-    brandManualUrl: string;
-    excerpts: Array<{ name: string; mimeType: string; excerpt: string }>;
-  };
-}): Promise<{
-  industry: string;
-  monthlyPieceCount: number;
-  defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL";
-  pieceMix: string;
-  strategicFocus: string;
-  brandManualUrl: string;
-  brandContext: string;
-  brandGuidelines: string;
-}> {
-  const systemPrompt = `Eres el Director de Estrategia Digital de la agencia Cranealo.
-Acabas de auditar la carpeta real de Google Drive de un cliente (subcarpetas, nombres de archivos, guiones en Google Docs, parrillas en Google Sheets y presentaciones).
-Tu misión es extraer y estructurar un PERFIL COMPLETO DEL CLIENTE en español latinoamericano profesional para que toda futura creación de guiones, storyboards y parrillas de contenido sea 100% fiel a esta marca.
 
-Devuelve EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
-{
-  "industry": "Rubro o industria exacta del cliente (ej. Diagnóstico médico y equipos de laboratorio, Remodelaciones residenciales, etc.)",
-  "monthlyPieceCount": 12,
-  "defaultCadence": "MENSUAL",
-  "pieceMix": "Tipos de piezas y proporción que maneja el cliente (ej. 4 Reels/Videos, 4 Carruseles educativos, 4 Posts estáticos + Historias)",
-  "strategicFocus": "Enfoque estratégico, pilares principales de contenido y objetivos comerciales detectados.",
-  "brandManualUrl": "",
-  "brandContext": "Resumen estratégico completo: productos/servicios clave, público objetivo, propuesta de valor, campañas recientes y temas recurrentes detectados en su Drive.",
-  "brandGuidelines": "Tono de voz, estilo visual/comunicacional, CTAs habituales y reglas o cuidados de marca."
-}
-Nota: defaultCadence debe ser estrictamente "MENSUAL", "BISEMANAL" o "SEMANAL".`;
-
-  const excerptsBlock =
-    params.driveKnowledge.excerpts.length > 0
-      ? params.driveKnowledge.excerpts
-        .map((e, i) => `[ARCHIVO ${i + 1}: ${e.name}]\n${e.excerpt}`)
-        .join("\n\n")
-      : "No se encontraron Google Docs/Sheets con texto legible; infiere el máximo contexto útil desde la estructura de carpetas, nombres de archivos y contexto previo.";
-
-  const userPrompt = `Cliente / Marca: ${params.clientName} (Contacto: ${params.contactName})
-Contexto previo guardado: ${params.existingContext || "Ninguno"}
-Lineamientos previos: ${params.existingGuidelines || "Ninguno"}
-Manual de marca detectado en Drive: ${params.driveKnowledge.brandManualUrl || "No detectado"}
-
-SUBCARPETAS EN DRIVE:
-${params.driveKnowledge.folderNames.join(", ") || "Ninguna"}
-
-ARCHIVOS RECIENTES EN DRIVE (${params.driveKnowledge.totalFilesScanned} totales):
-${params.driveKnowledge.fileNames.join(", ") || "Ninguno"}
-
-CONTENIDO REAL EXTRAÍDO DE DOCUMENTOS / PARRILLAS DEL CLIENTE:
-${excerptsBlock}`;
-
-  const llm = await callLLM({ systemPrompt, userPrompt });
-  const parsed = JSON.parse(extractJsonBlock(llm.text));
-
-  const rawCadence = String(parsed.defaultCadence || "MENSUAL").toUpperCase();
-  const defaultCadence: "MENSUAL" | "BISEMANAL" | "SEMANAL" =
-    rawCadence === "SEMANAL"
-      ? "SEMANAL"
-      : rawCadence === "BISEMANAL"
-        ? "BISEMANAL"
-        : "MENSUAL";
-
-  return {
-    industry: String(parsed.industry || ""),
-    monthlyPieceCount: Math.max(1, Number(parsed.monthlyPieceCount || 12)),
-    defaultCadence,
-    pieceMix: String(parsed.pieceMix || ""),
-    strategicFocus: String(parsed.strategicFocus || ""),
-    brandManualUrl: String(
-      params.driveKnowledge.brandManualUrl || parsed.brandManualUrl || ""
-    ),
-    brandContext: String(parsed.brandContext || ""),
-    brandGuidelines: String(parsed.brandGuidelines || ""),
-  };
-}
 
 /**
  * Formats all structured client profile fields into a rich context block
@@ -1182,8 +791,8 @@ Nota: defaultCadence debe ser estrictamente "MENSUAL", "BISEMANAL" o "SEMANAL".`
   const excerptsBlock =
     params.driveKnowledge.excerpts.length > 0
       ? params.driveKnowledge.excerpts
-        .map((e, i) => `[ARCHIVO ${i + 1}: ${e.name}]\n${e.excerpt}`)
-        .join("\n\n")
+          .map((e, i) => `[ARCHIVO ${i + 1}: ${e.name}]\n${e.excerpt}`)
+          .join("\n\n")
       : "No se encontraron Google Docs/Sheets con texto legible; infiere el máximo contexto útil desde la estructura de carpetas, nombres de archivos y contexto previo.";
 
   const userPrompt = `Cliente / Marca: ${params.clientName} (Contacto: ${params.contactName})
@@ -1208,8 +817,8 @@ ${excerptsBlock}`;
     rawCadence === "SEMANAL"
       ? "SEMANAL"
       : rawCadence === "BISEMANAL"
-        ? "BISEMANAL"
-        : "MENSUAL";
+      ? "BISEMANAL"
+      : "MENSUAL";
 
   return {
     industry: String(parsed.industry || ""),

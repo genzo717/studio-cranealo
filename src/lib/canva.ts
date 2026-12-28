@@ -24,7 +24,11 @@ export interface CanvaDesignItem {
 }
 
 export function getCanvaRedirectUri(origin?: string): string {
-  const base = origin || process.env.NEXT_PUBLIC_APP_URL || "http://127.0.0.1:3000";
+  const base =
+    origin ||
+    process.env.NEXT_APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://127.0.0.1:3000";
   return `${base.replace(/\/$/, "")}/api/integrations/canva/callback`;
 }
 

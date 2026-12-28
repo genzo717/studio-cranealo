@@ -26,7 +26,11 @@ export async function POST(
     }
 
     const latestVersion = asset.versions[0]?.versionNumber ?? 1;
-    const origin = new URL(request.url).origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const origin =
+      process.env.NEXT_APP_URL?.replace(/\/$/, "") ||
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+      new URL(request.url).origin ||
+      "http://localhost:3000";
     const magicPath = `/r/${asset.magicToken}`;
     const approvePath = `/api/magic/${asset.approveToken}/approve`;
     const fullMagicUrl = `${origin}${magicPath}`;

@@ -34,7 +34,11 @@ export function isCorporateEmail(email: string, hostedDomain?: string): boolean 
 }
 
 export function getGoogleRedirectUri(origin?: string): string {
-  const base = origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const base =
+    origin ||
+    process.env.NEXT_APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000";
   return `${base.replace(/\/$/, "")}/api/integrations/google/callback`;
 }
 

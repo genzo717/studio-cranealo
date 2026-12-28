@@ -3,7 +3,8 @@ import { GoogleConfig, getIntegrationConfig } from "@/lib/integrations";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || url.origin;
+  const envUrl = process.env.NEXT_APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  const origin = envUrl?.replace(/\/$/, "") || url.origin;
   const { config } = await getIntegrationConfig<GoogleConfig>("GOOGLE");
   const clientId = process.env.GOOGLE_CLIENT_ID || config.clientId || "";
 
