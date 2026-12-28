@@ -713,6 +713,7 @@ export function buildClientProfilePromptBlock(project: {
   monthlyPieceCount?: number;
   defaultCadence?: string;
   pieceMix?: string;
+  pieceQuantities?: string;
   strategicFocus?: string;
   brandManualUrl?: string;
   brandContext?: string;
@@ -724,9 +725,12 @@ export function buildClientProfilePromptBlock(project: {
       ? `Frecuencia habitual de entregas: ${project.defaultCadence}`
       : "",
     project.monthlyPieceCount
-      ? `Cantidad habitual de contenidos por entrega: ${project.monthlyPieceCount} piezas`
+      ? `Cantidad total de contenidos por entrega: ${project.monthlyPieceCount} piezas`
       : "",
-    project.pieceMix ? `Mix y tipos de piezas: ${project.pieceMix}` : "",
+    project.pieceMix ? `Tipos de piezas que produce el cliente: ${project.pieceMix}` : "",
+    project.pieceQuantities
+      ? `Cantidades exactas por tipo/periodo: ${project.pieceQuantities}`
+      : "",
     project.strategicFocus
       ? `Enfoque estratégico y objetivos: ${project.strategicFocus}`
       : "",
@@ -780,7 +784,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con esta estructura exacta:
   "industry": "Rubro o industria exacta del cliente (ej. Diagnóstico médico y equipos de laboratorio, Remodelaciones residenciales, etc.)",
   "monthlyPieceCount": 12,
   "defaultCadence": "MENSUAL",
-  "pieceMix": "Tipos de piezas y proporción que maneja el cliente (ej. 4 Reels/Videos, 4 Carruseles educativos, 4 Posts estáticos + Historias)",
+  "pieceMix": "Solo los tipos de piezas sin números (ej. Reels / Videos, Carruseles, Posts Estáticos, Historias)",
   "strategicFocus": "Enfoque estratégico, pilares principales de contenido y objetivos comerciales detectados.",
   "brandManualUrl": "",
   "brandContext": "Resumen estratégico completo: productos/servicios clave, público objetivo, propuesta de valor, campañas recientes y temas recurrentes detectados en su Drive.",

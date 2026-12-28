@@ -53,6 +53,12 @@ export async function PATCH(
         defaultCadence:
           body.defaultCadence !== undefined ? body.defaultCadence : undefined,
         pieceMix: body.pieceMix !== undefined ? body.pieceMix : undefined,
+        pieceQuantities:
+          body.pieceQuantities !== undefined ? body.pieceQuantities : undefined,
+        metricoolBlogId:
+          body.metricoolBlogId !== undefined ? body.metricoolBlogId : undefined,
+        metricoolBrand:
+          body.metricoolBrand !== undefined ? body.metricoolBrand : undefined,
         strategicFocus:
           body.strategicFocus !== undefined ? body.strategicFocus : undefined,
         brandManualUrl:

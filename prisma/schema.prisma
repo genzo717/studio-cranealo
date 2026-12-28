@@ -27,7 +27,8 @@ model Project {
   industry          String   @default("") // Rubro / Industria
   monthlyPieceCount Int      @default(12) // Cantidad de contenidos por entrega
   defaultCadence    String   @default("MENSUAL") // MENSUAL | BISEMANAL | SEMANAL
-  pieceMix          String   @default("") // Tipos de piezas (ej. 4 Reels, 4 Carruseles, 4 Estáticos)
+  pieceMix          String   @default("") // Tipos de piezas sin cantidades (ej. Reels / Videos, Carruseles, Posts Estáticos)
+  pieceQuantities   String   @default("") // Opcional: cantidades exactas por tipo/periodo (ej. 4 Reels, 4 Carruseles)
   strategicFocus    String   @default("") // Enfoque estratégico y objetivos
   brandManualUrl    String   @default("") // URL del Manual de Marca / Brandbook
   brandContext      String   @default("") // Strategic context: products, target audience, tone for AI

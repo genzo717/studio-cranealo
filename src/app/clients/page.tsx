@@ -14,6 +14,8 @@ import {
   Mail,
   Phone,
   X,
+  BarChart3,
+  RefreshCw,
 } from "lucide-react";
 import { StudioNavbar } from "@/components/StudioNavbar";
 import {
@@ -36,6 +38,9 @@ interface ClientProfile {
   monthlyPieceCount?: number;
   defaultCadence?: string;
   pieceMix?: string;
+  pieceQuantities?: string;
+  metricoolBlogId?: string;
+  metricoolBrand?: string;
   strategicFocus?: string;
   brandManualUrl?: string;
   brandContext: string;
@@ -61,6 +66,13 @@ export default function ClientsPage() {
   const [showNew, setShowNew] = useState(false);
   const [showDrivePicker, setShowDrivePicker] = useState(false);
 
+  // Metricool per-client state
+  const [mcConnected, setMcConnected] = useState(false);
+  const [mcBrands, setMcBrands] = useState<Array<{ blogId: string; label: string }>>([]);
+  const [loadingMcBrands, setLoadingMcBrands] = useState(false);
+  const [syncingMc, setSyncingMc] = useState(false);
+  const [mcSyncInfo, setMcSyncInfo] = useState<string | null>(null);
+
   // Edit form
   const [form, setForm] = useState<Partial<ClientProfile>>({});
 
@@ -77,16 +89,37 @@ export default function ClientsPage() {
   };
 
   const loadClients = useCallback(async () => {
-    const [pRes, fRes] = await Promise.all([
+    const [pRes, fRes, iRes] = await Promise.all([
       fetch("/api/projects", { cache: "no-store" }),
       fetch("/api/integrations/google/folders", { cache: "no-store" }),
+      fetch("/api/integrations", { cache: "no-store" }),
     ]);
     const pData: ClientProfile[] = await pRes.json();
     const fData = await fRes.json();
+    const iData = await iRes.json();
 
     setClients(pData);
     setDriveConnected(Boolean(fData.connected));
     setFolders(fData.folders || []);
+    const hasMc = Boolean(iData?.metricool?.enabled);
+    setMcConnected(hasMc);
+
+    if (hasMc) {
+      setLoadingMcBrands(true);
+      fetch("/api/integrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "TEST_METRICOOL" }),
+      })
+        .then((r) => r.json())
+        .then((j) => {
+          if (j?.ok && Array.isArray(j.brands)) {
+            setMcBrands(j.brands);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingMcBrands(false));
+    }
 
     if (pData.length > 0) {
       setSelectedId((prev) => {
@@ -505,6 +538,120 @@ export default function ClientsPage() {
                 )}
               </div>
 
+              {/* Metricool Account Connection (Per Client) */}
+              <div className="p-4 rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/15 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-[#4C2371]" />
+                    <span className="font-tech text-[10px] text-[#4C2371] font-bold">
+                      CUENTA DE METRICOOL DEL CLIENTE (STATS DEL MES ANTERIOR + PROGRAMACIÓN)
+                    </span>
+                  </div>
+                  {form.metricoolBlogId && (
+                    <button
+                      type="button"
+                      disabled={syncingMc}
+                      onClick={async () => {
+                        if (!selectedId) return;
+                        setSyncingMc(true);
+                        setMcSyncInfo(null);
+                        try {
+                          const res = await fetch(
+                            `/api/projects/${selectedId}/metricool-sync`,
+                            { method: "POST" }
+                          );
+                          const json = await res.json();
+                          if (json.ok) {
+                            setMcSyncInfo(
+                              `✓ Sincronizado ${json.monthLabel}: ${json.totalPosts} publicación(es) analizadas para mejorar ideas IA.`
+                            );
+                          } else {
+                            setMcSyncInfo(`Error: ${json.error || "No se pudo sincronizar."}`);
+                          }
+                        } finally {
+                          setSyncingMc(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#080E12] hover:bg-[#4C2371] text-[#FACC15] hover:text-white px-3 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${syncingMc ? "animate-spin" : ""}`} />
+                      <span>
+                        {syncingMc ? "Sincronizando..." : "Sincronizar mes anterior"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {mcConnected ? (
+                  <div className="space-y-2">
+                    <select
+                      value={form.metricoolBlogId || ""}
+                      onChange={async (e) => {
+                        const blogId = e.target.value;
+                        const brand = mcBrands.find((b) => b.blogId === blogId);
+                        const nextBrand = brand?.label || "";
+                        setForm((prev) => ({
+                          ...prev,
+                          metricoolBlogId: blogId,
+                          metricoolBrand: nextBrand,
+                        }));
+                        setMcSyncInfo(null);
+                        if (selectedId) {
+                          await fetch(`/api/projects/${selectedId}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              metricoolBlogId: blogId,
+                              metricoolBrand: nextBrand,
+                            }),
+                          });
+                          notify(
+                            blogId
+                              ? `✓ Metricool (${nextBrand}) vinculado al cliente.`
+                              : "Marca de Metricool desvinculada."
+                          );
+                        }
+                      }}
+                      className="w-full rounded-xl border border-[#4C2371]/25 bg-white px-3 py-2 text-xs font-medium"
+                    >
+                      <option value="">
+                        {loadingMcBrands
+                          ? "Cargando marcas de Metricool..."
+                          : "Seleccionar marca de Metricool para este cliente..."}
+                      </option>
+                      {mcBrands.map((b) => (
+                        <option key={b.blogId} value={b.blogId}>
+                          {b.label} (ID {b.blogId})
+                        </option>
+                      ))}
+                    </select>
+                    {mcSyncInfo && (
+                      <div
+                        className={`p-2.5 rounded-xl text-xs ${
+                          mcSyncInfo.startsWith("Error:")
+                            ? "bg-red-50 border border-red-200 text-red-800"
+                            : "bg-[#00D294]/15 border border-[#00D294]/40 text-[#046C4E]"
+                        }`}
+                      >
+                        {mcSyncInfo}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4E4756]">
+                    <span>
+                      Conecta tu Token API de Metricool en Integraciones para vincular esta marca y jalar sus stats del mes anterior.
+                    </span>
+                    <Link
+                      href="/settings"
+                      className="rounded-full bg-[#4C2371] text-white px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Conectar Metricool →
+                    </Link>
+                  </div>
+                )}
+              </div>
+
               {/* Structured Retainer & Content Plan Details */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -555,16 +702,72 @@ export default function ClientsPage() {
                 </div>
               </div>
 
+              {/* Tipos de piezas (solo tipos, sin cantidades) */}
+              <div className="space-y-2">
+                <label className="font-tech text-[9px] text-[#4E4756] block">
+                  TIPOS DE PIEZAS QUE MANEJA ESTE CLIENTE
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Reels / Videos",
+                    "Carruseles",
+                    "Posts Estáticos",
+                    "Historias",
+                    "LinkedIn",
+                    "TikTok",
+                  ].map((typeLabel) => {
+                    const selectedList = (form.pieceMix || "")
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const active = selectedList.some(
+                      (s) => s.toLowerCase() === typeLabel.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={typeLabel}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? selectedList.filter(
+                                (s) => s.toLowerCase() !== typeLabel.toLowerCase()
+                              )
+                            : [...selectedList, typeLabel];
+                          setForm({ ...form, pieceMix: next.join(", ") });
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                          active
+                            ? "bg-[#4C2371] text-white border-[#4C2371] shadow-xs"
+                            : "bg-white text-[#4E4756] border-[#4C2371]/20 hover:border-[#4C2371]"
+                        }`}
+                      >
+                        {active ? "✓ " : "+ "}
+                        {typeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  value={form.pieceMix || ""}
+                  onChange={(e) => setForm({ ...form, pieceMix: e.target.value })}
+                  placeholder="Ej. Reels / Videos, Carruseles, Posts Estáticos, Historias"
+                  className="w-full rounded-xl border border-[#4C2371]/20 px-3 py-2 text-xs"
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-tech text-[9px] text-[#4E4756] block mb-1">
-                    TIPOS DE PIEZAS / MIX HABITUAL
+                    CANTIDADES EXACTAS POR TIPO / PERIODO (OPCIONAL)
                   </label>
                   <input
                     type="text"
-                    value={form.pieceMix || ""}
-                    onChange={(e) => setForm({ ...form, pieceMix: e.target.value })}
-                    placeholder="Ej. 4 Reels/Videos, 4 Carruseles, 4 Posts estáticos"
+                    value={form.pieceQuantities || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, pieceQuantities: e.target.value })
+                    }
+                    placeholder="Opcional: ej. 4 Reels, 4 Carruseles, 4 Estáticos al mes"
                     className="w-full rounded-xl border border-[#4C2371]/20 px-3 py-2 text-xs"
                   />
                 </div>
