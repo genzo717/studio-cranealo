@@ -116,7 +116,6 @@ export default function SettingsPage() {
   // Google one-time OAuth app credentials
   const [gClientId, setGClientId] = useState("");
   const [gClientSecret, setGClientSecret] = useState("");
-  const [showGoogleSecret, setShowGoogleSecret] = useState(false);
   const [testEmailTo, setTestEmailTo] = useState("");
 
   // AI form
@@ -387,6 +386,27 @@ export default function SettingsPage() {
         {activeTab === "automations" && <AutomationsSettingsTab onToast={showToast} />}
         {activeTab === "integrations" && (
         <>
+        {/* Global Eye Toggle Bar for All Secrets/Keys */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white border border-[#4C2371]/15 shadow-xs">
+          <span className="text-xs text-[#4E4756]">
+            Todas tus credenciales y tokens se guardan cifrados en tu base de datos.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowKeys((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all border ${
+              showKeys
+                ? "bg-[#4C2371] text-white border-[#4C2371]"
+                : "bg-[#F6F3FA] text-[#4C2371] border-[#4C2371]/20 hover:bg-[#4C2371]/10"
+            }`}
+          >
+            {showKeys ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            <span>
+              {showKeys ? "Ocultar todas las claves" : "Ver todas las claves y secretos"}
+            </span>
+          </button>
+        </div>
+
         {/* ================================================================ */}
         {/* 1. UNIFIED GOOGLE WORKSPACE CARD (DRIVE + DOCS + SHEETS + GMAIL) */}
         {/* ================================================================ */}
@@ -562,7 +582,7 @@ export default function SettingsPage() {
                   />
                   <div className="relative">
                     <input
-                      type={showGoogleSecret ? "text" : "password"}
+                      type={showKeys ? "text" : "password"}
                       value={gClientSecret}
                       onChange={(e) => setGClientSecret(e.target.value)}
                       placeholder={
@@ -574,11 +594,11 @@ export default function SettingsPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => setShowGoogleSecret((v) => !v)}
-                      title={showGoogleSecret ? "Ocultar secreto" : "Ver secreto"}
+                      onClick={() => setShowKeys((v) => !v)}
+                      title={showKeys ? "Ocultar claves" : "Ver todas las claves"}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4E4756] hover:text-[#4C2371] cursor-pointer"
                     >
-                      {showGoogleSecret ? (
+                      {showKeys ? (
                         <EyeOff className="w-4 h-4" />
                       ) : (
                         <Eye className="w-4 h-4" />
