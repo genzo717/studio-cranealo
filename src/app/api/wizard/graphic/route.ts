@@ -203,7 +203,7 @@ export async function POST(request: Request) {
         },
       });
 
-      const createCount = Math.min(rows.length, Number(body.createBoardCount ?? rows.length));
+      const createCount = rows.length;
       const cadence = String(
         body.cadence ||
           (horizonDays <= 7 ? "SEMANAL" : horizonDays <= 15 ? "BISEMANAL" : "MENSUAL")

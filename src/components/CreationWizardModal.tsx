@@ -161,7 +161,6 @@ export function CreationWizardModal({
   );
   const [gRows, setGRows] = useState<GridRow[]>([]);
   const [gObjective, setGObjective] = useState("");
-  const [gCreateBoardCount, setGCreateBoardCount] = useState(3);
 
   const applyProjectDefaults = (p?: WizardProject) => {
     if (!p) return;
@@ -431,7 +430,6 @@ export function CreationWizardModal({
       }
       const nextRows = data.rows || [];
       setGRows(nextRows);
-      setGCreateBoardCount(nextRows.length);
       setGObjective(data.objective || "");
       setStep(3);
     } finally {
@@ -459,7 +457,7 @@ export function CreationWizardModal({
           brandFeedbackRules: activeProject.brandGuidelines || "",
           rows: gRows,
           ephemeris: gSelectedEphemeris,
-          createBoardCount: gCreateBoardCount,
+          createBoardCount: gRows.length,
         }),
       });
       const data = await parseJsonSafe(res);
@@ -629,7 +627,6 @@ export function CreationWizardModal({
                         setCadence(opt.id as "MENSUAL" | "BISEMANAL" | "SEMANAL");
                         setGHorizon(opt.days);
                         setGTargetCount(opt.count);
-                        setGCreateBoardCount(opt.count);
                       }}
                       className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
                         cadence === opt.id
@@ -1515,21 +1512,12 @@ export function CreationWizardModal({
 
               <div className="p-3.5 rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/15 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs text-[#080E12]">
-                  <span>
-                    Se creará <strong>1 sola card agrupada</strong> en el tablero con:
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#4C2371]/25 px-3 py-1 font-bold text-[#4C2371]">
+                    1 card agrupada · {gRows.length} piezas
                   </span>
-                  <select
-                    value={gCreateBoardCount}
-                    onChange={(e) => setGCreateBoardCount(Number(e.target.value))}
-                    className="rounded-full bg-white border border-[#4C2371]/25 px-3 py-1 text-xs font-bold text-[#4C2371]"
-                  >
-                    <option value={gRows.length}>
-                      Todas las {gRows.length} piezas (en 1 card)
-                    </option>
-                    <option value={5}>Primeras 5 piezas (en 1 card)</option>
-                    <option value={3}>Primeras 3 piezas (en 1 card)</option>
-                    <option value={0}>Solo guardar Parrilla Sheet (sin card)</option>
-                  </select>
+                  <span className="text-[#4E4756]">
+                    Se crearán todas las {gRows.length} piezas de esta parrilla dentro de una sola card desplegable.
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-2">
