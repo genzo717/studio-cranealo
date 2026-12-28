@@ -40,6 +40,8 @@ interface WizardProject {
   brandManualUrl?: string;
   brandContext?: string;
   brandGuidelines?: string;
+  metricoolBlogId?: string;
+  metricoolBrand?: string;
   metricoolReports?: Array<{
     id: string;
     fileName: string;
@@ -128,6 +130,7 @@ export function CreationWizardModal({
   const [gTargetCount, setGTargetCount] = useState(10);
   const [gMetricoolInsights, setGMetricoolInsights] = useState("");
   const [gMetricoolFileName, setGMetricoolFileName] = useState("");
+  const [gMetricoolAutoBadge, setGMetricoolAutoBadge] = useState("");
   const [gAnalyzingMetricool, setGAnalyzingMetricool] = useState(false);
   const [gClientTopics, setGClientTopics] = useState(
     "Campaña principal del mes\nLanzamiento / Producto estrella\nServicio técnico y soporte"
@@ -158,6 +161,28 @@ export function CreationWizardModal({
     } else {
       setGMetricoolInsights("");
       setGMetricoolFileName("");
+    }
+    setGMetricoolAutoBadge("");
+
+    // Auto-pull (or reuse monthly cache of) previous month's real Metricool data in the background!
+    if (p.metricoolBlogId) {
+      setGMetricoolAutoBadge("Sincronizando Metricool del mes anterior...");
+      fetch(`/api/projects/${p.id}/metricool-sync`)
+        .then((r) => r.json())
+        .then((mc) => {
+          if (mc?.ok && mc.topInsights) {
+            setGMetricoolInsights(mc.topInsights);
+            setGMetricoolFileName(`Metricool Auto (${mc.monthLabel})`);
+            setGMetricoolAutoBadge(
+              `✓ Metricool ${mc.monthLabel} (${mc.totalPosts} posts · ${
+                mc.cached ? "caché del mes" : "recién actualizado"
+              })`
+            );
+          } else {
+            setGMetricoolAutoBadge("");
+          }
+        })
+        .catch(() => setGMetricoolAutoBadge(""));
     }
   };
 
@@ -431,6 +456,16 @@ export function CreationWizardModal({
                       {activeProject.strategicFocus}
                     </span>
                   )}
+                  {gMetricoolAutoBadge && (
+                    <span className="text-[#FACC15] font-mono">
+                      {gMetricoolAutoBadge}
+                    </span>
+                  )}
+                </div>
+              )}
+              {!activeProject.pieceMix && !activeProject.strategicFocus && gMetricoolAutoBadge && (
+                <div className="text-[11px] text-[#FACC15] font-mono">
+                  {gMetricoolAutoBadge}
                 </div>
               )}
             </div>

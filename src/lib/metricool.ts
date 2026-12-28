@@ -1,4 +1,5 @@
 import { MetricoolConfig, getIntegrationConfig } from "./integrations";
+import { prisma } from "./prisma";
 import { readFile } from "fs/promises";
 import path from "path";
 
@@ -272,4 +273,328 @@ export async function schedulePostToMetricool(params: {
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+}
+
+const MONTHS_ES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+/**
+ * Computes the exact previous calendar month window based on today's date.
+ * Example: in December 2026 -> November 2026 (2026-11-01T00:00:00 to 2026-11-30T23:59:59).
+ * Example: in January 2027 -> December 2026 (2026-12-01T00:00:00 to 2026-12-31T23:59:59).
+ */
+export function getPreviousMonthWindow(now = new Date()) {
+  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const year = prevMonthDate.getFullYear();
+  const monthIdx = prevMonthDate.getMonth(); // 0-11
+  const lastDay = new Date(year, monthIdx + 1, 0).getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  const monthKey = `${year}-${pad(monthIdx + 1)}`;
+  const monthLabel = `${MONTHS_ES[monthIdx]} ${year}`;
+  const from = `${year}-${pad(monthIdx + 1)}-01T00:00:00`;
+  const to = `${year}-${pad(monthIdx + 1)}-${pad(lastDay)}T23:59:59`;
+
+  return { monthKey, monthLabel, from, to };
+}
+
+interface NormalizedMetricoolPost {
+  channel: string;
+  format: string;
+  content: string;
+  publishedAt: string;
+  likes: number;
+  comments: number;
+  shares: number;
+  saved: number;
+  interactions: number;
+  engagement: number;
+  reach: number;
+  views: number;
+}
+
+/**
+ * Automatically fetches and caches the PREVIOUS MONTH's real Metricool performance
+ * for a client project. Only queries Metricool when the month changes (or forceRefresh=true).
+ */
+export async function getOrSyncPreviousMonthMetricoolInsights(
+  projectId: string,
+  forceRefresh = false
+): Promise<{
+  ok: boolean;
+  cached?: boolean;
+  monthKey: string;
+  monthLabel: string;
+  totalPosts: number;
+  topInsights: string;
+  summary?: Record<string, unknown>;
+  error?: string;
+}> {
+  const { monthKey, monthLabel, from, to } = getPreviousMonthWindow();
+  const cacheFileName = `AUTO_SYNC_${monthKey}`;
+
+  const project = await prisma.project.findUnique({ where: { id: projectId } });
+  if (!project) {
+    return {
+      ok: false,
+      monthKey,
+      monthLabel,
+      totalPosts: 0,
+      topInsights: "",
+      error: "Cliente no encontrado.",
+    };
+  }
+
+  if (!project.metricoolBlogId) {
+    return {
+      ok: false,
+      monthKey,
+      monthLabel,
+      totalPosts: 0,
+      topInsights: "",
+      error: "Este cliente aún no tiene una marca de Metricool vinculada.",
+    };
+  }
+
+  // 1. Return cached previous-month snapshot if already synced this month!
+  if (!forceRefresh) {
+    const existing = await prisma.metricoolReport.findFirst({
+      where: { projectId, fileName: cacheFileName },
+      orderBy: { createdAt: "desc" },
+    });
+    if (existing) {
+      let parsedSummary: Record<string, unknown> = {};
+      try {
+        parsedSummary = JSON.parse(existing.summaryJson || "{}");
+      } catch {
+        // ignore
+      }
+      return {
+        ok: true,
+        cached: true,
+        monthKey,
+        monthLabel,
+        totalPosts: Number(parsedSummary.totalPosts || 0),
+        topInsights: existing.topInsights,
+        summary: parsedSummary,
+      };
+    }
+  }
+
+  // 2. Fetch fresh previous-month analytics from Metricool API v2
+  const { config } = await getIntegrationConfig<MetricoolConfig>("METRICOOL");
+  const apiToken = (config.apiToken || "").replace(/[\s"']/g, "");
+  let userId = (config.userId || "").trim();
+
+  if (!apiToken) {
+    return {
+      ok: false,
+      monthKey,
+      monthLabel,
+      totalPosts: 0,
+      topInsights: "",
+      error: "Falta configurar el Token API de Metricool en Integraciones.",
+    };
+  }
+
+  if (!userId) {
+    const check = await fetchMetricoolBrands(apiToken);
+    if (check.detectedUserId) userId = check.detectedUserId;
+  }
+
+  const qs = new URLSearchParams({
+    blogId: project.metricoolBlogId,
+    ...(userId ? { userId } : {}),
+    from,
+    to,
+  });
+
+  const endpoints = [
+    { path: "v2/analytics/posts/instagram", channel: "Instagram Feed" },
+    { path: "v2/analytics/reels/instagram", channel: "Instagram Reels" },
+    { path: "v2/analytics/posts/facebook", channel: "Facebook" },
+    { path: "v2/analytics/posts/tiktok", channel: "TikTok" },
+  ];
+
+  const allPosts: NormalizedMetricoolPost[] = [];
+
+  await Promise.all(
+    endpoints.map(async (ep) => {
+      try {
+        const res = await fetch(
+          `${METRICOOL_BASE}/${ep.path}?${qs.toString()}`,
+          {
+            headers: { "X-Mc-Auth": apiToken, Accept: "application/json" },
+          }
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows: Array<Record<string, unknown>> = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json)
+          ? json
+          : [];
+
+        for (const row of rows) {
+          const pubObj = row.publishedAt as { dateTime?: string } | undefined;
+          const rawType = String(row.type || ep.channel);
+          const formatLabel =
+            ep.channel === "Instagram Reels" || /reel/i.test(rawType)
+              ? "Reel / Video"
+              : /carousel/i.test(rawType)
+              ? "Carrusel"
+              : ep.channel === "TikTok"
+              ? "TikTok Video"
+              : ep.channel === "Facebook"
+              ? "Facebook Post"
+              : "Post Estático IG";
+
+          allPosts.push({
+            channel: ep.channel,
+            format: formatLabel,
+            content: String(row.content || row.text || row.title || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 160),
+            publishedAt: String(pubObj?.dateTime || row.date || ""),
+            likes: Number(row.likes || 0),
+            comments: Number(row.comments || 0),
+            shares: Number(row.shares || 0),
+            saved: Number(row.saved || 0),
+            interactions: Number(
+              row.interactions ||
+                Number(row.likes || 0) +
+                  Number(row.comments || 0) +
+                  Number(row.shares || 0) +
+                  Number(row.saved || 0)
+            ),
+            engagement: Number(row.engagement || 0),
+            reach: Number(row.reach || row.impressionsTotal || 0),
+            views: Number(row.views || row.videoViews || 0),
+          });
+        }
+      } catch {
+        // skip unavailable channel for this brand
+      }
+    })
+  );
+
+  // Deduplicate by content + publishedAt
+  const seen = new Set<string>();
+  const uniquePosts = allPosts.filter((p) => {
+    const k = `${p.channel}|${p.publishedAt}|${p.content.slice(0, 40)}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  // Compute format ranking
+  const byFormat: Record<
+    string,
+    { count: number; totalEng: number; totalReach: number; totalInteractions: number }
+  > = {};
+  for (const p of uniquePosts) {
+    if (!byFormat[p.format]) {
+      byFormat[p.format] = {
+        count: 0,
+        totalEng: 0,
+        totalReach: 0,
+        totalInteractions: 0,
+      };
+    }
+    byFormat[p.format].count += 1;
+    byFormat[p.format].totalEng += p.engagement;
+    byFormat[p.format].totalReach += p.reach;
+    byFormat[p.format].totalInteractions += p.interactions;
+  }
+
+  const formatRanking = Object.entries(byFormat)
+    .map(([format, st]) => ({
+      format,
+      count: st.count,
+      avgEngagement: Number((st.totalEng / st.count).toFixed(2)),
+      avgReach: Math.round(st.totalReach / st.count),
+      avgInteractions: Math.round(st.totalInteractions / st.count),
+    }))
+    .sort((a, b) => b.avgInteractions - a.avgInteractions);
+
+  // Rank top 5 winning posts by weighted score (interactions + saved*2 + reach/100)
+  const topPosts = [...uniquePosts]
+    .sort(
+      (a, b) =>
+        b.interactions + b.saved * 2 + b.reach / 100 -
+        (a.interactions + a.saved * 2 + a.reach / 100)
+    )
+    .slice(0, 5);
+
+  // Build crisp AI-ready insights string
+  let topInsights = "";
+  if (uniquePosts.length === 0) {
+    topInsights = `Sincronización Metricool (${monthLabel}): no se registraron publicaciones en ${monthLabel} para esta cuenta (${project.metricoolBrand || project.metricoolBlogId}).`;
+  } else {
+    const formatLines = formatRanking
+      .map(
+        (f) =>
+          `${f.format} (${f.count} posts · prom. ${f.avgInteractions} interacciones, ${f.avgReach} alcance, ${f.avgEngagement}% eng.)`
+      )
+      .join(" | ");
+
+    const topLines = topPosts
+      .map(
+        (p, idx) =>
+          `${idx + 1}. [${p.format}] "${p.content || "Sin texto"}" — ${p.interactions} interacciones, ${p.reach} alcance, ${p.saved} guardados`
+      )
+      .join("\n");
+
+    topInsights = `ESTADÍSTICAS REALES DE METRICOOL (${monthLabel} — ${uniquePosts.length} publicaciones analizadas):
+• Rendimiento por formato: ${formatLines}
+• Top contenidos que MEJOR funcionaron el mes anterior (${monthLabel}):
+${topLines}
+• Directriz para nuevas ideas: prioriza los formatos y temáticas ganadoras anteriores, replica los ángulos que generaron más guardados/interacciones y evita repetir formatos con bajo alcance.`;
+  }
+
+  const summary = {
+    monthKey,
+    monthLabel,
+    totalPosts: uniquePosts.length,
+    formatRanking,
+    topPosts,
+    syncedAt: new Date().toISOString(),
+  };
+
+  // Upsert monthly cache into MetricoolReport
+  await prisma.metricoolReport.deleteMany({
+    where: { projectId, fileName: cacheFileName },
+  });
+  await prisma.metricoolReport.create({
+    data: {
+      projectId,
+      fileName: cacheFileName,
+      periodLabel: monthLabel,
+      topInsights,
+      summaryJson: JSON.stringify(summary),
+    },
+  });
+
+  return {
+    ok: true,
+    cached: false,
+    monthKey,
+    monthLabel,
+    totalPosts: uniquePosts.length,
+    topInsights,
+    summary,
+  };
 }

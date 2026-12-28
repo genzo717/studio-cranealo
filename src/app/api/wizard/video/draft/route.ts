@@ -5,6 +5,7 @@ import {
   draftVideoScriptsWithAI,
   MissingAiKeyError,
 } from "@/lib/ai";
+import { getOrSyncPreviousMonthMetricoolInsights } from "@/lib/metricool";
 
 export async function POST(request: Request) {
   try {
@@ -33,7 +34,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const fullGuidelines = buildClientProfilePromptBlock(project);
+    // Automatically pull (or reuse monthly cache of) previous month's Metricool stats!
+    let metricoolContext = "";
+    if (project.metricoolBlogId) {
+      const mc = await getOrSyncPreviousMonthMetricoolInsights(project.id);
+      if (mc.ok && mc.topInsights) {
+        metricoolContext = `\n\n${mc.topInsights}`;
+      }
+    }
+
+    const fullGuidelines = `${buildClientProfilePromptBlock(project)}${metricoolContext}`;
 
     const result = await draftVideoScriptsWithAI({
       clientName: project.name,

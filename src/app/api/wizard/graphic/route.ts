@@ -11,6 +11,7 @@ import {
   generateGraphicGridWithAI,
   MissingAiKeyError,
 } from "@/lib/ai";
+import { getOrSyncPreviousMonthMetricoolInsights } from "@/lib/metricool";
 import {
   createGoogleSheetInFolder,
   listClientDriveHistory,
@@ -46,8 +47,19 @@ export async function POST(request: Request) {
       const selectedEphemeris: EphemerisItem[] = Array.isArray(body.selectedEphemeris)
         ? body.selectedEphemeris
         : [];
+      // Automatically sync (or reuse monthly cache of) previous month's real Metricool stats!
+      let liveMetricoolInsights = "";
+      if (project.metricoolBlogId) {
+        const mcSync = await getOrSyncPreviousMonthMetricoolInsights(project.id);
+        if (mcSync.ok && mcSync.topInsights) {
+          liveMetricoolInsights = mcSync.topInsights;
+        }
+      }
+
       const metricoolInsights =
-        body.metricoolInsights ||
+        [liveMetricoolInsights, body.metricoolInsights]
+          .filter((s) => Boolean(s && s.trim()))
+          .join("\n\n") ||
         project.metricoolReports[0]?.topInsights ||
         "Priorizar carruseles con fotos reales, Reels cortos y presencia en LinkedIn.";
 
