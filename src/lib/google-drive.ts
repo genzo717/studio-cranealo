@@ -34,11 +34,26 @@ export function isCorporateEmail(email: string, hostedDomain?: string): boolean 
 }
 
 export function getGoogleRedirectUri(origin?: string): string {
-  const base =
-    origin ||
-    process.env.NEXT_APP_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000";
+  const isLocal = Boolean(
+    origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+  );
+  let base = "";
+  if (isLocal && origin) {
+    base = origin;
+  } else {
+    const envBase = (
+      process.env.NEXT_APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      ""
+    ).trim();
+    if (envBase) {
+      base = /^https?:\/\//i.test(envBase) ? envBase : `https://${envBase}`;
+    } else if (origin) {
+      base = origin;
+    } else {
+      base = "http://localhost:3000";
+    }
+  }
   return `${base.replace(/\/$/, "")}/api/integrations/google/callback`;
 }
 
