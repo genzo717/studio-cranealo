@@ -84,6 +84,20 @@ En una sala puedes usar luz cálida acogedora, mientras que en una cocina es cla
 CTA
 En Radar Corporation te ayudamos a transformar tus espacios cuidando cada detalle. Escríbenos y conversemos sobre tu próximo proyecto.`;
 
+async function parseJsonSafe(res: Response): Promise<Record<string, any>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      error:
+        res.status === 504
+          ? "La IA tardó más de lo esperado (504 Timeout). Intenta de nuevo o reduce temporalmente la cantidad de piezas."
+          : `Error del servidor (${res.status}): ${text.slice(0, 160)}`,
+    };
+  }
+}
+
 export function CreationWizardModal({
   onClose,
   onCompleted,
@@ -265,7 +279,7 @@ export function CreationWizardModal({
           topics: vVideos.map((v) => v.title),
         }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok) {
         setAiError({ code: data.code, message: data.error || "Error con la IA" });
         return;
@@ -365,7 +379,7 @@ export function CreationWizardModal({
           selectedEphemeris: gSelectedEphemeris,
         }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok) {
         setAiError({
           code: data.code,
@@ -410,7 +424,7 @@ export function CreationWizardModal({
           metricoolInsights: gMetricoolInsights,
         }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok) {
         setAiError({ code: data.code, message: data.error || "Error generando parrilla con IA" });
         return;

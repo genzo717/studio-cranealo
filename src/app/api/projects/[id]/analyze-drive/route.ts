@@ -4,6 +4,8 @@ import { extractClientDriveKnowledge } from "@/lib/google-drive";
 import { analyzeClientDriveContextWithAI, MissingAiKeyError } from "@/lib/ai";
 import { ensureClientWebsiteContext } from "@/lib/website";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

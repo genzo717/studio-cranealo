@@ -8,6 +8,8 @@ import {
 } from "@/lib/ai";
 import { ensureClientWebsiteContext } from "@/lib/website";
 
+export const maxDuration = 60;
+
 const ACCENT_PALETTE = ["#FACC15", "#7E4CA5", "#00D294", "#C07EFF", "#A3E635"];
 
 /**

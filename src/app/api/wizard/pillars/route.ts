@@ -10,6 +10,8 @@ import { listClientDriveHistory } from "@/lib/google-drive";
 import { ensureClientWebsiteContext } from "@/lib/website";
 import { EphemerisItem } from "@/lib/wizard-engines";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

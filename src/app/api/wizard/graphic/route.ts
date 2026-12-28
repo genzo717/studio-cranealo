@@ -21,6 +21,15 @@ import { runAutomationsForTrigger } from "@/lib/automations";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 
+export const maxDuration = 60;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -48,18 +57,35 @@ export async function POST(request: Request) {
       const selectedEphemeris: EphemerisItem[] = Array.isArray(body.selectedEphemeris)
         ? body.selectedEphemeris
         : [];
-      // Automatically sync (or reuse monthly cache of) previous month's real Metricool stats!
-      let liveMetricoolInsights = "";
-      if (project.metricoolBlogId) {
-        const mcSync = await getOrSyncPreviousMonthMetricoolInsights(project.id);
-        if (mcSync.ok && mcSync.topInsights) {
-          liveMetricoolInsights = mcSync.topInsights;
-        }
-      }
+      const hasPassedMetricool = Boolean(
+        body.metricoolInsights && String(body.metricoolInsights).trim().length > 40
+      );
+
+      // Run context lookups in parallel with tight timeouts so we never waste time before calling the LLM!
+      const [mcSync, driveFiles, websiteContext] = await Promise.all([
+        project.metricoolBlogId && !hasPassedMetricool
+          ? withTimeout(
+              getOrSyncPreviousMonthMetricoolInsights(project.id),
+              4000,
+              null
+            )
+          : Promise.resolve(null),
+        project.driveFolderId
+          ? withTimeout(listClientDriveHistory(project.driveFolderId), 3000, [])
+          : Promise.resolve([]),
+        withTimeout(
+          ensureClientWebsiteContext(project),
+          3500,
+          project.websiteContext || ""
+        ),
+      ]);
+
+      const liveMetricoolInsights =
+        mcSync?.ok && mcSync.topInsights ? mcSync.topInsights : "";
 
       const metricoolInsights =
         [liveMetricoolInsights, body.metricoolInsights]
-          .filter((s) => Boolean(s && s.trim()))
+          .filter((s) => Boolean(s && String(s).trim()))
           .join("\n\n") ||
         project.metricoolReports[0]?.topInsights ||
         "Priorizar carruseles con fotos reales, Reels cortos y presencia en LinkedIn.";
@@ -68,17 +94,13 @@ export async function POST(request: Request) {
       let driveHistoryLines: string[] = project.contentGrids.map(
         (g) => `- Parrilla previa en sistema: ${g.title} (${g.monthLabel})`
       );
-      if (project.driveFolderId) {
-        const driveFiles = await listClientDriveHistory(project.driveFolderId);
-        if (driveFiles.length > 0) {
-          driveHistoryLines = [
-            ...driveHistoryLines,
-            ...driveFiles.map((f) => `- Archivo en Google Drive: ${f.name}`),
-          ];
-        }
+      if (driveFiles.length > 0) {
+        driveHistoryLines = [
+          ...driveHistoryLines,
+          ...driveFiles.map((f) => `- Archivo en Google Drive: ${f.name}`),
+        ];
       }
 
-      const websiteContext = await ensureClientWebsiteContext(project);
       const fullGuidelines = buildClientProfilePromptBlock({
         ...project,
         websiteContext: websiteContext || project.websiteContext,

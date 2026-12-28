@@ -65,6 +65,8 @@ async function discoverLatestGeminiModel(
   }
 }
 
+let cachedWorkingGeminiModel: string | null = null;
+
 async function callLLM(params: {
   systemPrompt: string;
   userPrompt: string;
@@ -88,36 +90,61 @@ async function callLLM(params: {
     }
 
     const candidates = [
+      cachedWorkingGeminiModel,
       "gemini-3.8-flash",
       "gemini-3.5-flash",
       "gemini-3.0-flash",
       config.geminiModel || "gemini-2.5-flash",
-    ].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
+      "gemini-2.5-flash",
+    ].filter((v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i);
 
     let lastErr = "";
+    const invokeGemini = async (model: string, disableThinking: boolean) => {
+      const generationConfig: Record<string, unknown> = {
+        temperature: 0.65,
+        responseMimeType: "application/json",
+      };
+      if (disableThinking && /(2\.5|3\.)/.test(model)) {
+        // Disabling hidden thinking tokens makes structured JSON generation 5x-8x faster (avoids Vercel 504 timeouts)
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig,
+          }),
+        }
+      );
+    };
+
     const tryModels = async (modelList: string[]) => {
       for (const model of modelList) {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts }],
-              generationConfig: {
-                temperature: 0.65,
-                responseMimeType: "application/json",
-              },
-            }),
+        let res = await invokeGemini(model, true);
+
+        // If a specific model rejects thinkingConfig with 400, immediately retry without it
+        if (!res.ok && res.status === 400) {
+          const previewErr = await res.text();
+          if (/thinking/i.test(previewErr)) {
+            res = await invokeGemini(model, false);
+          } else {
+            lastErr = `Error de Gemini API (400 en ${model}): ${previewErr.slice(0, 220)}`;
+            throw new Error(lastErr);
           }
-        );
+        }
 
         if (res.ok) {
           const data = await res.json();
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          if (text) return text;
+          if (text) {
+            cachedWorkingGeminiModel = model;
+            return text;
+          }
         } else {
           const errText = await res.text();
           lastErr = `Error de Gemini API (${res.status} en ${model}): ${errText.slice(0, 220)}`;
