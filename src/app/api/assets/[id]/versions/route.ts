@@ -60,6 +60,15 @@ export async function POST(
           folder: "uploads",
           contentType: file.type || "application/octet-stream",
         });
+        if (!savedUrl) {
+          return NextResponse.json(
+            {
+              error:
+                "Para subir videos o archivos grandes en Vercel, activa Vercel Blob en Vercel → Storage → Create → Blob (1 clic, plan gratuito incluido).",
+            },
+            { status: 400 }
+          );
+        }
         mediaUrls.push(savedUrl);
       }
 
@@ -84,11 +93,28 @@ export async function POST(
       fileUrl =
         body.fileUrl ||
         (asset.type === "VIDEO" ? "demo://reel-v2" : "/demo/carousel-v2.svg");
-      mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls : [fileUrl];
+      mediaUrls =
+        Array.isArray(body.mediaUrls) && body.mediaUrls.length > 0
+          ? body.mediaUrls
+          : [fileUrl];
       mimeType =
         body.mimeType || (asset.type === "VIDEO" ? "video/mp4" : "image/svg+xml");
       notes = body.notes || `Nueva versión v${nextVersion}`;
       durationSec = body.durationSec ?? durationSec;
+
+      if (mimeType.startsWith("video/")) {
+        await prisma.asset.update({ where: { id }, data: { type: "VIDEO" } });
+        durationSec = body.durationSec ?? 15;
+      } else if (mimeType.startsWith("image/")) {
+        await prisma.asset.update({
+          where: { id },
+          data: { type: mediaUrls.length > 1 ? "CAROUSEL" : "IMAGE" },
+        });
+        durationSec = 0;
+      } else if (mimeType === "application/pdf") {
+        await prisma.asset.update({ where: { id }, data: { type: "PDF" } });
+        durationSec = 0;
+      }
     }
 
     const version = await prisma.assetVersion.create({

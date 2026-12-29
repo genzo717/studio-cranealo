@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, use } from "react";
 import Link from "next/link";
+import { upload as uploadToVercelBlob } from "@vercel/blob/client";
 import {
   ArrowLeft,
   Send,
@@ -180,6 +181,32 @@ export default function AssetStudioPage({
     });
   };
 
+  const compressImageForServerless = async (file: File): Promise<File> => {
+    if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") {
+      return file;
+    }
+    if (file.size <= 1.2 * 1024 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.84)
+      );
+      if (!blob || blob.size >= file.size) return file;
+      const newName = file.name.replace(/\.[^.]+$/, ".jpg");
+      return new File([blob], newName, { type: "image/jpeg" });
+    } catch {
+      return file;
+    }
+  };
+
   const handleUploadVersion = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -187,15 +214,69 @@ export default function AssetStudioPage({
     if (!fileList || fileList.length === 0) return;
     setUploadingVersion(true);
     try {
-      const fd = new FormData();
       const filesArr = Array.from(fileList);
-      filesArr.forEach((f) => fd.append("files", f));
-      fd.append(
-        "notes",
+      const notes =
         filesArr.length > 1
           ? `Carrusel (${filesArr.length} láminas)`
-          : `Archivo subido: ${filesArr[0].name}`
+          : `Archivo subido: ${filesArr[0].name}`;
+
+      // 1. Check if Vercel Blob direct browser upload is enabled (bypasses Vercel 4.5MB 413 limit — supports up to 500MB!)
+      let blobEnabled = false;
+      try {
+        const capRes = await fetch("/api/uploads/blob-token", { cache: "no-store" });
+        const cap = await capRes.json();
+        blobEnabled = Boolean(cap?.blobEnabled);
+      } catch {
+        blobEnabled = false;
+      }
+
+      if (blobEnabled) {
+        const uploadedUrls: string[] = [];
+        for (let i = 0; i < filesArr.length; i++) {
+          const f = filesArr[i];
+          const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const result = await uploadToVercelBlob(
+            `uploads/${Date.now()}_${i}_${safeName}`,
+            f,
+            {
+              access: "public",
+              handleUploadUrl: "/api/uploads/blob-token",
+              multipart: f.size > 5 * 1024 * 1024,
+            }
+          );
+          uploadedUrls.push(result.url);
+        }
+
+        const res = await fetch(`/api/assets/${asset.id}/versions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileUrl: uploadedUrls[0],
+            mediaUrls: uploadedUrls,
+            mimeType: filesArr[0].type || "application/octet-stream",
+            notes,
+          }),
+        });
+        if (res.ok) {
+          const created = await res.json();
+          await loadAsset();
+          setSelectedVersionId(created.id);
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || "Error registrando la nueva versión.");
+        }
+        return;
+      }
+
+      // 2. Fallback when Vercel Blob is not connected yet: auto-compress large images client-side so they stay under 4.5MB!
+      const preparedFiles = await Promise.all(
+        filesArr.map((f) => compressImageForServerless(f))
       );
+
+      const fd = new FormData();
+      preparedFiles.forEach((f) => fd.append("files", f));
+      fd.append("notes", notes);
+
       const res = await fetch(`/api/assets/${asset.id}/versions`, {
         method: "POST",
         body: fd,
@@ -204,7 +285,20 @@ export default function AssetStudioPage({
         const created = await res.json();
         await loadAsset();
         setSelectedVersionId(created.id);
+      } else if (res.status === 413) {
+        alert(
+          "El archivo supera el límite de 4.5 MB de Vercel sin Blob.\n\nPara subir videos y archivos pesados (hasta 500 MB) sin límite:\n1. Entra a tu proyecto en Vercel → pestaña Storage → Create Database → Blob.\n2. Conéctalo al proyecto y haz Redeploy (creará automáticamente BLOB_READ_WRITE_TOKEN)."
+        );
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || `Error subiendo archivo (${res.status}).`);
       }
+    } catch (err) {
+      alert(
+        err instanceof Error
+          ? `Error subiendo archivo: ${err.message}`
+          : "Error subiendo archivo."
+      );
     } finally {
       setUploadingVersion(false);
       e.target.value = "";
