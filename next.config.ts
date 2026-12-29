@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  env: {
+    NEXT_PUBLIC_VERCEL_BLOB_API_URL: "https://blob.vercel-storage.com",
+  },
   outputFileTracingRoot: path.join(__dirname),
 };
 

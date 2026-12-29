@@ -241,7 +241,8 @@ export default function AssetStudioPage({
             {
               access: "public",
               handleUploadUrl: "/api/uploads/blob-token",
-              multipart: f.size > 5 * 1024 * 1024,
+              // Single PUT supports up to 500MB natively and avoids /mpu CORS issues on 5-100MB Reels
+              multipart: f.size > 100 * 1024 * 1024,
             }
           );
           uploadedUrls.push(result.url);
