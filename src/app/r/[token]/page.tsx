@@ -195,7 +195,16 @@ export default function PwaSocialClientPortal({
   const sketchFrames = (asset?.storyboardFrames || []).filter((f) => Boolean(f.imageUrl));
   const useStoryboardAnimatic =
     sketchFrames.length > 0 && isPlaceholderMediaUrl(currentMediaUrl);
-  const isVideo = asset?.type === "VIDEO";
+  const decodedMediaUrl = (() => {
+    try {
+      return decodeURIComponent(currentMediaUrl);
+    } catch {
+      return currentMediaUrl;
+    }
+  })();
+  const isVideo =
+    asset?.type === "VIDEO" ||
+    /\.(mp4|mov|webm|m4v)(?:$|[?&#])/i.test(decodedMediaUrl);
   const isPlayable = isVideo || useStoryboardAnimatic;
   const isDemoVideo = Boolean(currentMediaUrl.startsWith("demo://"));
 
@@ -504,6 +513,7 @@ export default function PwaSocialClientPortal({
         <video
           ref={videoRef}
           src={currentMediaUrl}
+          preload="auto"
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 15)}
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
           onEnded={() => setPlaying(false)}

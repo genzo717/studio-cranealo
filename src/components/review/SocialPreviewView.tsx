@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Heart,
   MessageCircle,
@@ -37,7 +37,7 @@ interface SocialPreviewViewProps {
     caption: string;
     ctaText: string;
     project: { name: string; clientName: string };
-    versions: Array<{ versionNumber: number; fileUrl: string }>;
+    versions: Array<{ versionNumber: number; fileUrl: string; mimeType?: string }>;
     storyboardFrames?: AnimaticFrame[];
   };
   onRefresh: () => Promise<void>;
@@ -64,7 +64,7 @@ export function SocialPreviewView({
   const [linkedInFormat, setLinkedInFormat] = useState<LinkedInFormat>(
     asset.type === "VIDEO" ? "9:16" : "4:5"
   );
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [isPlaying, setIsPlaying] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [caption, setCaption] = useState(asset.caption || "");
@@ -92,8 +92,30 @@ export function SocialPreviewView({
   const useStoryboardAnimatic =
     sketchFrames.length > 0 && isPlaceholderMediaUrl(latestFile);
   const isDemoVideo = latestFile.startsWith("demo://");
-  const isVideo = asset.type === "VIDEO";
+  const decodedLatest = (() => {
+    try {
+      return decodeURIComponent(latestFile);
+    } catch {
+      return latestFile;
+    }
+  })();
+  const isVideo =
+    asset.type === "VIDEO" ||
+    Boolean(asset.versions[0]?.mimeType?.startsWith("video/")) ||
+    /\.(mp4|mov|webm|m4v)(?:$|[?&#])/i.test(decodedLatest);
   const handle = "@somoscranealo";
+
+  // Ensure real <video> autoplays reliably whenever switching channel/format or loading a new file
+  useEffect(() => {
+    if (!isVideo || isDemoVideo || useStoryboardAnimatic) return;
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = isMuted;
+    const p = v.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+    }
+  }, [latestFile, channel, linkedInFormat, isVideo, isDemoVideo, useStoryboardAnimatic, isMuted]);
 
   const handleSaveCopy = async () => {
     setSaving(true);
@@ -213,10 +235,12 @@ export function SocialPreviewView({
       return (
         <div className="relative w-full h-full bg-black">
           <video
+            key={`${latestFile}-${channel}-${interactive ? "main" : "thumb"}`}
             ref={interactive ? videoRef : undefined}
             src={latestFile}
             className="w-full h-full object-cover"
             muted={interactive ? isMuted : true}
+            preload="auto"
             loop
             autoPlay
             playsInline
@@ -224,6 +248,21 @@ export function SocialPreviewView({
             onPause={() => interactive && setIsPlaying(false)}
             onClick={interactive ? togglePlay : undefined}
           />
+          {interactive && !isPlaying && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePlay();
+              }}
+              className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 cursor-pointer"
+              title="Reproducir video"
+            >
+              <span className="w-14 h-14 rounded-full bg-[#4C2371]/90 hover:bg-[#4C2371] text-white flex items-center justify-center shadow-xl">
+                <Play className="w-6 h-6 fill-current ml-0.5" />
+              </span>
+            </button>
+          )}
           {interactive && (
             <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
               <button
@@ -250,19 +289,19 @@ export function SocialPreviewView({
                 title={isMuted ? "Activar sonido" : "Silenciar"}
                 className={`px-2.5 h-8 rounded-full flex items-center gap-1 text-[10px] font-bold cursor-pointer shadow-md backdrop-blur-sm ${
                   isMuted
-                    ? "bg-black/75 text-white/80 hover:bg-[#4C2371]"
+                    ? "bg-black/80 text-[#FACC15] hover:bg-[#4C2371] hover:text-white"
                     : "bg-[#00D294] text-[#080E12]"
                 }`}
               >
                 {isMuted ? (
                   <>
                     <VolumeX className="w-3.5 h-3.5" />
-                    <span>Mute</span>
+                    <span>Activar audio</span>
                   </>
                 ) : (
                   <>
                     <Volume2 className="w-3.5 h-3.5" />
-                    <span>Audio</span>
+                    <span>Audio ON</span>
                   </>
                 )}
               </button>

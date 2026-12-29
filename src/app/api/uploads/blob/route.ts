@@ -1,6 +1,20 @@
 import { get } from "@vercel/blob";
 import { NextResponse } from "next/server";
 
+function inferContentType(blobUrl: string, fallback?: string | null): string {
+  if (fallback && fallback !== "application/octet-stream") return fallback;
+  const clean = decodeURIComponent(blobUrl).split("?")[0].toLowerCase();
+  if (clean.endsWith(".mp4") || clean.endsWith(".m4v")) return "video/mp4";
+  if (clean.endsWith(".mov")) return "video/quicktime";
+  if (clean.endsWith(".webm")) return "video/webm";
+  if (clean.endsWith(".jpg") || clean.endsWith(".jpeg")) return "image/jpeg";
+  if (clean.endsWith(".png")) return "image/png";
+  if (clean.endsWith(".webp")) return "image/webp";
+  if (clean.endsWith(".gif")) return "image/gif";
+  if (clean.endsWith(".pdf")) return "application/pdf";
+  return fallback || "application/octet-stream";
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -34,18 +48,22 @@ export async function GET(request: Request) {
     const headers = new Headers();
     headers.set(
       "Content-Type",
-      result.blob?.contentType || "application/octet-stream"
+      inferContentType(blobUrl, result.blob?.contentType)
     );
     headers.set("Accept-Ranges", "bytes");
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    if (result.headers?.get("content-length")) {
-      headers.set("Content-Length", result.headers.get("content-length")!);
+    const contentLength = result.headers?.get("content-length");
+    if (contentLength) {
+      headers.set("Content-Length", contentLength);
     }
-    if (result.headers?.get("content-range")) {
-      headers.set("Content-Range", result.headers.get("content-range")!);
+    const contentRange = result.headers?.get("content-range");
+    if (contentRange) {
+      headers.set("Content-Range", contentRange);
     }
 
-    const status = Number(result.statusCode) === 206 ? 206 : 200;
+    // @vercel/blob get() hardcodes statusCode: 200 even on partial responses,
+    // so check Content-Range header to return true HTTP 206 Partial Content for <video>!
+    const status = contentRange ? 206 : 200;
     return new Response(result.stream, { status, headers });
   } catch (error) {
     console.error("GET /api/uploads/blob error:", error);

@@ -101,7 +101,16 @@ export function FrameAccuratePlayer({
   const sketchFrames = storyboardFrames.filter((f) => Boolean(f.imageUrl));
   const useStoryboardAnimatic =
     sketchFrames.length > 0 && isPlaceholderMediaUrl(activeUrl);
-  const isVideo = assetType === "VIDEO";
+  const decodedActiveUrl = (() => {
+    try {
+      return decodeURIComponent(activeUrl);
+    } catch {
+      return activeUrl;
+    }
+  })();
+  const isVideo =
+    assetType === "VIDEO" ||
+    /\.(mp4|mov|webm|m4v)(?:$|[?&#])/i.test(decodedActiveUrl);
   const isPlayable = isVideo || useStoryboardAnimatic;
   const isDemoVideo = activeUrl.startsWith("demo://");
   const isPdf = assetType === "PDF" || activeUrl.endsWith(".pdf");
@@ -389,6 +398,7 @@ export function FrameAccuratePlayer({
               <video
                 ref={videoRef}
                 src={activeUrl}
+                preload="auto"
                 onLoadedMetadata={(e) =>
                   setDuration(e.currentTarget.duration || 15)
                 }

@@ -37,7 +37,13 @@ function normalizeMediaUrl(url: string): string {
 
 function isVideoFileUrl(url: string, assetType: string): boolean {
   if (assetType === "VIDEO") return true;
-  return /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url);
+  let decoded = url;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
+    // ignore
+  }
+  return /\.(mp4|mov|webm|m4v)(?:$|[?&#])/i.test(decoded);
 }
 
 export function VersionCompareView({
