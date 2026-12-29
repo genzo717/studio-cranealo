@@ -410,26 +410,89 @@ export function SocialPreviewView({
         </div>
 
         {/* Mockup Stage */}
-        <div className="flex justify-center py-2">
+        <div className="flex flex-col items-center py-2 gap-3">
           {channel === "VERTICAL_REEL_TIKTOK" && (
-            <div className="relative w-[310px] h-[560px] rounded-[38px] bg-[#080E12] border-[8px] border-[#080E12] shadow-2xl overflow-hidden">
-              {renderVisual(12.4, true)}
+            <>
+              <div className="relative w-[315px] aspect-[9/16] rounded-[38px] bg-[#080E12] border-[8px] border-[#080E12] shadow-2xl overflow-hidden">
+                {renderVisual(12.4, true)}
 
-              {/* Safe Zone Overlay Guide */}
-              {showSafeZones && (
-                <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute top-0 inset-x-0 h-14 bg-red-500/15 border-b border-dashed border-red-400/70 flex items-end justify-center pb-1">
-                    <span className="text-[9px] font-mono text-white bg-red-600/80 px-1.5 rounded">
-                      ZONA SEGURA SUPERIOR
-                    </span>
-                  </div>
-                  <div className="absolute bottom-0 inset-x-0 h-32 bg-red-500/15 border-t border-dashed border-red-400/70 flex items-start justify-center pt-1">
-                    <span className="text-[9px] font-mono text-white bg-red-600/80 px-1.5 rounded">
-                      ZONA SEGURA CAPTION / UI
-                    </span>
-                  </div>
-                </div>
-              )}
+                {/* Official Pixel-Accurate Safe Zone Overlay (1080x1920) */}
+                {showSafeZones && (() => {
+                  const isTikTok = verticalChrome === "TIKTOK";
+                  // Exact percentages of 1080x1920:
+                  // IG Reels (Meta): Top 14% (269px), Bottom 35% (672px), Left 6% (65px), Right rail 14% (150px)
+                  // TikTok:          Top 12.5% (240px), Bottom 32% (615px), Left 6% (65px), Right rail 18.5% (200px)
+                  const topPct = isTikTok ? 12.5 : 14;
+                  const bottomPct = isTikTok ? 32 : 35;
+                  const leftPct = 6;
+                  const rightRailPct = isTikTok ? 18.5 : 14;
+                  const topPx = isTikTok ? 240 : 269;
+                  const bottomPx = isTikTok ? 615 : 672;
+                  const rightPx = isTikTok ? 200 : 150;
+
+                  return (
+                    <div className="absolute inset-0 pointer-events-none z-10">
+                      {/* Top Danger Zone */}
+                      <div
+                        style={{ height: `${topPct}%` }}
+                        className="absolute top-0 inset-x-0 bg-red-500/20 border-b border-dashed border-red-400/90 flex items-end justify-center pb-1"
+                      >
+                        <span className="text-[8px] font-mono font-bold text-white bg-red-600/90 px-1.5 py-0.5 rounded shadow-xs">
+                          SUPERIOR · {topPx}px ({topPct}%)
+                        </span>
+                      </div>
+
+                      {/* Bottom Danger Zone */}
+                      <div
+                        style={{ height: `${bottomPct}%` }}
+                        className="absolute bottom-0 inset-x-0 bg-red-500/20 border-t border-dashed border-red-400/90 flex items-start justify-center pt-1"
+                      >
+                        <span className="text-[8px] font-mono font-bold text-white bg-red-600/90 px-1.5 py-0.5 rounded shadow-xs">
+                          CAPTION / UI · {bottomPx}px ({bottomPct}%)
+                        </span>
+                      </div>
+
+                      {/* Left Edge Margin */}
+                      <div
+                        style={{
+                          top: `${topPct}%`,
+                          bottom: `${bottomPct}%`,
+                          width: `${leftPct}%`,
+                        }}
+                        className="absolute left-0 bg-red-500/15 border-r border-dashed border-red-400/70"
+                      />
+
+                      {/* Right Action Icons Rail Danger Zone */}
+                      <div
+                        style={{
+                          top: `${topPct}%`,
+                          bottom: `${bottomPct}%`,
+                          width: `${rightRailPct}%`,
+                        }}
+                        className="absolute right-0 bg-red-500/20 border-l border-dashed border-red-400/90 flex items-center justify-center"
+                      >
+                        <span className="-rotate-90 whitespace-nowrap text-[7.5px] font-mono font-bold text-white bg-red-600/85 px-1.5 py-0.5 rounded">
+                          ICONOS · {rightPx}px
+                        </span>
+                      </div>
+
+                      {/* Green Safe Area Box Outline */}
+                      <div
+                        style={{
+                          top: `${topPct}%`,
+                          bottom: `${bottomPct}%`,
+                          left: `${leftPct}%`,
+                          right: `${rightRailPct}%`,
+                        }}
+                        className="absolute border border-emerald-400/90 shadow-[inset_0_0_0_1px_rgba(0,210,148,0.25)] flex items-start justify-start p-1"
+                      >
+                        <span className="text-[7.5px] font-mono font-bold text-[#080E12] bg-[#00D294]/95 px-1.5 py-0.5 rounded">
+                          ✓ ZONA SEGURA {isTikTok ? "TIKTOK" : "REELS"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
               {/* Native Right Actions */}
               <div className="absolute right-3 bottom-24 flex flex-col items-center gap-4 text-white drop-shadow pointer-events-none">
@@ -472,6 +535,30 @@ export function SocialPreviewView({
                 </div>
               </div>
             </div>
+
+              {showSafeZones && (
+                <div className="w-full max-w-[360px] rounded-2xl bg-[#F6F3FA] border border-[#4C2371]/15 px-3.5 py-2 text-[10px] font-mono text-[#4E4756] flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                  <span className="font-bold text-[#4C2371]">
+                    {verticalChrome === "TIKTOK"
+                      ? "TikTok 1080×1920:"
+                      : "IG Reels 1080×1920:"}
+                  </span>
+                  <span>
+                    Arriba {verticalChrome === "TIKTOK" ? "240px (12.5%)" : "269px (14%)"}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Abajo {verticalChrome === "TIKTOK" ? "615px (32%)" : "672px (35%)"}
+                  </span>
+                  <span>·</span>
+                  <span>Izq 65px (6%)</span>
+                  <span>·</span>
+                  <span>
+                    Der {verticalChrome === "TIKTOK" ? "200px (18.5%)" : "150px (14%)"}
+                  </span>
+                </div>
+              )}
+            </>
           )}
 
           {channel === "IG_GRID" && (
