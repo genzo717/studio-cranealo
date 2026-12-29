@@ -220,12 +220,14 @@ export default function AssetStudioPage({
           ? `Carrusel (${filesArr.length} láminas)`
           : `Archivo subido: ${filesArr[0].name}`;
 
-      // 1. Check if Vercel Blob direct browser upload is enabled (bypasses Vercel 4.5MB 413 limit — supports up to 500MB!)
+      // 1. Check if Vercel Blob direct browser upload is enabled & detect Public vs Private store automatically!
       let blobEnabled = false;
+      let blobAccess: "public" | "private" = "public";
       try {
         const capRes = await fetch("/api/uploads/blob-token", { cache: "no-store" });
         const cap = await capRes.json();
         blobEnabled = Boolean(cap?.blobEnabled);
+        if (cap?.access === "private") blobAccess = "private";
       } catch {
         blobEnabled = false;
       }
@@ -235,17 +237,33 @@ export default function AssetStudioPage({
         for (let i = 0; i < filesArr.length; i++) {
           const f = filesArr[i];
           const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const result = await uploadToVercelBlob(
-            `uploads/${Date.now()}_${i}_${safeName}`,
-            f,
-            {
-              access: "public",
+          const pathname = `uploads/${Date.now()}_${i}_${safeName}`;
+          let usedAccess: "public" | "private" = blobAccess;
+          let result;
+          try {
+            result = await uploadToVercelBlob(pathname, f, {
+              access: usedAccess,
               handleUploadUrl: "/api/uploads/blob-token",
-              // Single PUT supports up to 500MB natively and avoids /mpu CORS issues on 5-100MB Reels
               multipart: f.size > 100 * 1024 * 1024,
+            });
+          } catch (firstErr) {
+            // If public failed (e.g. Private Blob store), retry automatically with private access!
+            if (usedAccess === "public") {
+              usedAccess = "private";
+              result = await uploadToVercelBlob(pathname, f, {
+                access: "private",
+                handleUploadUrl: "/api/uploads/blob-token",
+                multipart: f.size > 100 * 1024 * 1024,
+              });
+            } else {
+              throw firstErr;
             }
-          );
-          uploadedUrls.push(result.url);
+          }
+          const finalUrl =
+            usedAccess === "private"
+              ? `/api/uploads/blob?url=${encodeURIComponent(result.url)}`
+              : result.url;
+          uploadedUrls.push(finalUrl);
         }
 
         const res = await fetch(`/api/assets/${asset.id}/versions`, {

@@ -18,12 +18,28 @@ export async function saveMediaFile(params: {
   const safeName = path.basename(params.fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const blob = await put(`${params.folder}/${safeName}`, params.buffer, {
-      access: "public",
-      contentType: params.contentType || "application/octet-stream",
-      addRandomSuffix: false,
-    });
-    return blob.url;
+    try {
+      const blob = await put(`${params.folder}/${safeName}`, params.buffer, {
+        access: "public",
+        contentType: params.contentType || "application/octet-stream",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+      });
+      return blob.url;
+    } catch (err) {
+      // Automatically support Private Vercel Blob stores too!
+      const msg = String(err || "").toLowerCase();
+      if (msg.includes("private")) {
+        const blob = await put(`${params.folder}/${safeName}`, params.buffer, {
+          access: "private",
+          contentType: params.contentType || "application/octet-stream",
+          addRandomSuffix: false,
+          allowOverwrite: true,
+        });
+        return `/api/uploads/blob?url=${encodeURIComponent(blob.url)}`;
+      }
+      throw err;
+    }
   }
 
   try {

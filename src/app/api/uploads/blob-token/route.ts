@@ -1,9 +1,50 @@
+import { put } from "@vercel/blob";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 
+let cachedBlobAccess: "public" | "private" | null = null;
+
+async function detectBlobAccess(): Promise<"public" | "private"> {
+  if (cachedBlobAccess) return cachedBlobAccess;
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return "public";
+
+  try {
+    await put("_probe/access-check.txt", "ok", {
+      access: "public",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "text/plain",
+    });
+    cachedBlobAccess = "public";
+    return "public";
+  } catch (err) {
+    const msg = String(err || "").toLowerCase();
+    if (msg.includes("private")) {
+      cachedBlobAccess = "private";
+      return "private";
+    }
+    // Fallback probe with private access
+    try {
+      await put("_probe/access-check.txt", "ok", {
+        access: "private",
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        contentType: "text/plain",
+      });
+      cachedBlobAccess = "private";
+      return "private";
+    } catch {
+      return "public";
+    }
+  }
+}
+
 export async function GET() {
+  const blobEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  const access = blobEnabled ? await detectBlobAccess() : "public";
   return NextResponse.json({
-    blobEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    blobEnabled,
+    access,
   });
 }
 
